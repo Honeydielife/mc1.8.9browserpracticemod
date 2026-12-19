@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>MC 1.8.9 Bridging Practice v2.7</title>
+<title>MC 1.8.9 Bridging Practice v2.7.5</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
   html, body {
@@ -162,7 +162,7 @@
     <h1>MC 1.8.9 — Bridging Practice</h1>
     <p>WASD — движение | Пробел — прыжок | Ctrl / 2xW — спринт | <b>Z — присяд (Shift)</b></p>
     <p>ПКМ — ставить блок | ЛКМ — сломать | R — рестарт</p>
-            <p style="color:#55FFFF;margin-top:6px;"><b>Что нового (v2.7):</b> Базы-шары | Формат 16:9/4:3 [V] | FOV [↑/↓] | Мобильная версия | Баг-фикс</p>
+            <p style="color:#55FFFF;margin-top:6px;"><b>Что нового (v2.7.5):</b> Базы-шары | Формат 16:9/4:3 [V] | FOV [↑/↓] | Мобильная версия | Баг-фикс</p>
     <button class="btn-start">Кликни, чтобы начать</button>
   </div>
 
@@ -2205,9 +2205,10 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
     else mc.world.set(k, id);
   }
 
-        function rebuildFinishPlatform(dist, topY) {
+              function rebuildFinishPlatform(dist, topY) {
+    const bx = window._mp ? window._mp.getBaseX() : 0;
     const oldCz = -(4 + currentFinishDist);
-    for (let x = -6; x <= 6; x++) {
+    for (let x = bx - 6; x <= bx + 6; x++) {
       for (let z = oldCz - 9; z <= oldCz + 3; z++) {
         for (let y = currentFinishY - 1; y <= currentFinishY + 17; y++) {
           setWorldBlock(x, y, z, 0);
@@ -2216,7 +2217,10 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
     }
     currentFinishDist = dist;
     currentFinishY = topY;
-    window._buildHypixelIsland(setWorldBlock, 0, -(4 + dist), topY, true);
+    window._getFinishY = () => currentFinishY;
+    if (window._buildHypixelIsland) {
+      window._buildHypixelIsland(setWorldBlock, bx, -(4 + dist), topY, true);
+    }
     mc.markDirty();
   }
 
@@ -2658,23 +2662,21 @@ window._onArenaReset = () => {
   }
 
   // Строим или удаляем стартовый и финишный остров для слота (шаг 25 блоков по X)
-      function ensureIslandForSlot(slot, create = true) {
+           function ensureIslandForSlot(slot, create = true) {
     const bx = slot * 25;
-    const fDist = parseInt(localStorage.getItem('mc189_track_dist') || '28', 10);
 
     if (create) {
-      // Проверяем напрямую в мире, стоит ли уже верхний блок купола шара (y = 72, z = 3)
       const balloonExists = mc.world.has(`${bx},72,3`);
       if (balloonExists && builtIslands.has(slot)) return;
 
       if (window._buildHypixelIsland) {
         window._buildHypixelIsland(setWorldBlk, bx, 0, 63, false);
-        window._buildHypixelIsland(setWorldBlk, bx, -(4 + fDist), 63, true);
+        window._buildHypixelIsland(setWorldBlk, bx, -32, 63, true);
       }
       builtIslands.add(slot);
       mc.markDirty();
     } else {
-      if (slot === 0 || !builtIslands.has(slot)) return;
+      if (!builtIslands.has(slot)) return;
       builtIslands.delete(slot);
       for (const k of Array.from(mc.world.keys())) {
         const px = parseInt(k.split(',')[0], 10);
@@ -2709,11 +2711,11 @@ window._onArenaReset = () => {
         break;
       }
     }
-    mySlot = chosen;
-    joined = true;
+        mySlot = chosen;
     const baseX = mySlot * 25;
     mp.setBaseX(baseX);
     ensureIslandForSlot(mySlot, true);
+    joined = true;
 
     // Переносим игрока на его выделенный остров
             if (mySlot !== 0 || mc.player.y < 63.0) {
@@ -2775,7 +2777,7 @@ window._onArenaReset = () => {
             const bx = data.slot * 25;
             for (const k of Array.from(mc.world.keys())) {
               const [px, py, pz] = k.split(',').map(Number);
-              const isBase = (px >= bx - 2 && px <= bx + 2 && ((pz >= -2 && pz <= 2 && py <= 63) || (pz >= -34 && pz <= -30 && py <= 63)));
+              const isBase = (Math.abs(px - bx) <= 5 && ((pz >= -2 && pz <= 7) || pz <= -29));
               if (Math.abs(px - bx) <= 10 && !isBase) mc.world.delete(k);
             }
             mc.markDirty();
@@ -2816,7 +2818,7 @@ window._onArenaReset = () => {
           const bx = data.slot * 25;
           for (const k of Array.from(mc.world.keys())) {
             const [px, py, pz] = k.split(',').map(Number);
-            const isBase = (px >= bx - 2 && px <= bx + 2 && ((pz >= -2 && pz <= 2 && py <= 63) || (pz >= -34 && pz <= -30 && py <= 63)));
+            const isBase = (Math.abs(px - bx) <= 5 && ((pz >= -2 && pz <= 7) || pz <= -29));
             if (Math.abs(px - bx) <= 10 && !isBase) mc.world.delete(k);
           }
           if (Array.isArray(data.keys)) {
