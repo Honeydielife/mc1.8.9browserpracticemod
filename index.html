@@ -1,0 +1,2342 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>MC 1.8.9 Bridging Practice v25</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body {
+    overflow: hidden;
+    background: #87CEEB;
+    font-family: 'Courier New', Courier, monospace;
+    width: 100vw;
+    height: 100vh;
+  }
+  #viewport {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #87CEEB;
+  }
+  canvas#game { display: block; width: 100%; height: 100%; }
+
+  #crosshair {
+    position: absolute; top: 50%; left: 50%; width: 14px; height: 14px;
+    transform: translate(-50%, -50%); pointer-events: none; z-index: 10;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ''; position: absolute; background: rgba(255,255,255,0.9);
+    mix-blend-mode: difference;
+  }
+  #crosshair::before { top: 6px; left: 0; width: 14px; height: 2px; }
+  #crosshair::after { top: 0; left: 6px; width: 2px; height: 14px; }
+
+  #keystrokes {
+    position: absolute; top: 10px; left: 10px;
+    width: 118px; pointer-events: none; z-index: 10;
+    display: flex; flex-direction: column; gap: 3px;
+    font-weight: bold; color: #fff; text-shadow: 1px 1px 0 #000;
+  }
+  .ks-row { display: flex; gap: 3px; justify-content: center; }
+  .ks-box {
+    background: rgba(15, 15, 18, 0.58);
+    border: 1px solid rgba(255,255,255,0.08);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: background 0.05s, color 0.05s;
+  }
+  .ks-box.active { background: rgba(255, 255, 255, 0.85); color: #111; text-shadow: none; }
+  .ks-key { width: 37px; height: 35px; font-size: 14px; }
+  .ks-mouse { width: 57px; height: 36px; font-size: 12px; line-height: 1.1; }
+  .ks-mouse span { font-size: 9px; opacity: 0.85; font-weight: normal; }
+  .ks-bar { width: 118px; height: 18px; font-size: 11px; }
+  .ks-combo { width: 118px; height: 24px; font-size: 12px; }
+
+  #perf {
+    position: absolute; top: 10px; right: 12px;
+    text-align: right; color: #fff; text-shadow: 1.5px 1.5px 0 #000;
+    font-size: 13px; line-height: 1.35; pointer-events: none; z-index: 10;
+  }
+
+  #bottom-hud {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    width: 364px; pointer-events: none; z-index: 10;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  #held-label {
+    color: #fff; text-shadow: 1.5px 1.5px 0 #000;
+    font-size: 13px; margin-bottom: 5px;
+  }
+  #hotbar {
+    width: 364px; height: 40px;
+    background: rgba(20, 20, 20, 0.72);
+    border: 2px solid #555;
+    display: flex;
+  }
+  .hb-slot {
+    flex: 1; height: 100%; border-right: 1px solid #3a3a3a;
+    position: relative; display: flex; align-items: center; justify-content: center;
+  }
+  .hb-slot:last-child { border-right: none; }
+  .hb-slot.selected {
+    outline: 3px solid #e6e6e6; outline-offset: -2px; z-index: 2;
+  }
+  .hb-count {
+    position: absolute; bottom: 1px; right: 3px;
+    color: #fff; text-shadow: 1.5px 1.5px 0 #000;
+    font-size: 12px; font-weight: bold;
+  }
+  .item-wool {
+    width: 22px; height: 22px;
+    background: linear-gradient(135deg, #2737c9 50%, #1c289e 50%);
+    border: 1px solid #0e1457;
+  }
+
+  #msg {
+    position: absolute; top: 24%; left: 50%; transform: translateX(-50%);
+    color: #55FF55; text-shadow: 2px 2px 0 #000; font-size: 22px; font-weight: bold;
+    pointer-events: none; z-index: 15; opacity: 0; transition: opacity 0.2s;
+    text-align: center;
+  }
+
+  #overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.68);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; z-index: 25; cursor: pointer; text-align: center; padding: 20px;
+  }
+  #overlay h1 { font-size: 24px; margin-bottom: 10px; text-shadow: 2px 2px 0 #000; }
+  #overlay p { font-size: 13px; margin-bottom: 5px; color: #ddd; line-height: 1.4; }
+  .btn-start {
+    margin-top: 14px; padding: 10px 24px; font-size: 16px; font-family: inherit;
+    background: #55aa55; color: #fff; border: 2px solid #224422; cursor: pointer;
+    text-shadow: 1px 1px 0 #000;
+  }
+  .btn-start:hover { background: #66bb66; }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="crosshair"></div>
+
+  <div id="keystrokes">
+    <div class="ks-row"><div class="ks-box ks-key" id="ks-w">W</div></div>
+    <div class="ks-row">
+      <div class="ks-box ks-key" id="ks-a">A</div>
+      <div class="ks-box ks-key" id="ks-s">S</div>
+      <div class="ks-box ks-key" id="ks-d">D</div>
+    </div>
+    <div class="ks-row">
+      <div class="ks-box ks-mouse" id="ks-lmb">LMB<span id="cps-lmb">0 CPS</span></div>
+      <div class="ks-box ks-mouse" id="ks-rmb">RMB<span id="cps-rmb">0 CPS</span></div>
+    </div>
+    <div class="ks-row"><div class="ks-box ks-bar" id="ks-space">―――</div></div>
+    <div class="ks-row"><div class="ks-box ks-combo" id="ks-combo">No Combo</div></div>
+  </div>
+
+  <div id="perf">
+    <div id="ping-val">33 ms</div>
+    <div id="fps-val">240 FPS</div>
+    <div id="stat-time" style="margin-top:6px;color:#55FF55;">0.000</div>
+    <div id="stat-best" style="color:#FFFF55;">Best: --</div>
+    <div id="stat-speed" style="color:#FFAA00;">0.00 m/s</div>
+  </div>
+
+  <div id="bottom-hud">
+    <div id="held-label">Blue Wool</div>
+    <div id="hotbar">
+      <div class="hb-slot selected" data-slot="0"><div class="item-wool"></div><span class="hb-count" id="wool-count-0">64</span></div>
+      <div class="hb-slot" data-slot="1"><div class="item-wool"></div><span class="hb-count" id="wool-count-1">64</span></div>
+      <div class="hb-slot" data-slot="2"><div class="item-wool"></div><span class="hb-count" id="wool-count-2">64</span></div>
+      <div class="hb-slot" data-slot="3"></div>
+      <div class="hb-slot" data-slot="4"></div>
+      <div class="hb-slot" data-slot="5"><div class="item-wool"></div><span class="hb-count" id="wool-count-5">64</span></div>
+      <div class="hb-slot" data-slot="6"><div class="item-wool"></div><span class="hb-count" id="wool-count-6">64</span></div>
+      <div class="hb-slot" data-slot="7"><div class="item-wool"></div><span class="hb-count" id="wool-count-7">64</span></div>
+      <div class="hb-slot" data-slot="8"><div class="item-wool"></div><span class="hb-count" id="wool-count-8">64</span></div>
+    </div>
+  </div>
+
+  <div id="msg">ФИНИШ!</div>
+
+  <div id="overlay">
+    <h1>MC 1.8.9 — Bridging Practice</h1>
+    <p>WASD — движение | Пробел — прыжок | Ctrl / 2xW — спринт | <b>Z — присяд (Shift)</b></p>
+    <p>ПКМ — ставить блок | ЛКМ — сломать | R — рестарт</p>
+        <p style="color:#55FFFF;margin-top:6px;"><b>Что нового (v25):</b> 3D-блок в руке [H] | Редактор прицела [G] | Keystrokes [K] | Трасса [M]</p>
+    <button class="btn-start">Кликни, чтобы начать</button>
+  </div>
+
+  <canvas id="game"></canvas>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const gl = canvas.getContext('webgl', { antialias: false });
+  if (!gl) { alert('WebGL не поддерживается'); return; }
+
+  const overlay = document.getElementById('overlay');
+  const msgEl = document.getElementById('msg');
+  const statTime = document.getElementById('stat-time');
+  const statBest = document.getElementById('stat-best');
+  const statSpeed = document.getElementById('stat-speed');
+  const statMode = document.getElementById('stat-mode');
+  const fpsVal = document.getElementById('fps-val');
+  const cpsLmbEl = document.getElementById('cps-lmb');
+  const cpsRmbEl = document.getElementById('cps-rmb');
+  const ksComboEl = document.getElementById('ks-combo');
+  const heldLabelEl = document.getElementById('held-label');
+  const hotbarSlots = Array.from(document.querySelectorAll('.hb-slot'));
+
+    const WOOL_SLOTS = Array.of(0, 1, 2, 8);
+  const woolStacks = { 0: 64, 1: 64, 2: 64, 8: 64 };
+  const woolCountEls = {
+    0: document.getElementById('wool-count-0'),
+    1: document.getElementById('wool-count-1'),
+    2: document.getElementById('wool-count-2'),
+    8: document.getElementById('wool-count-8')
+  };
+
+  let selectedSlot = 0;
+
+  function updateHotbarUI() {
+    hotbarSlots.forEach((el, idx) => {
+      el.classList.toggle('selected', idx === selectedSlot);
+    });
+    for (const s of WOOL_SLOTS) {
+      woolCountEls[s].textContent = String(woolStacks[s]);
+    }
+    heldLabelEl.textContent = (selectedSlot in woolStacks) ? 'Blue Wool' : '';
+  }
+
+  function selectSlot(idx) {
+    selectedSlot = ((idx % 9) + 9) % 9;
+    updateHotbarUI();
+  }
+
+  function refillWoolStacks() {
+    for (const s of WOOL_SLOTS) {
+      woolStacks[s] = 64;
+    }
+    updateHotbarUI();
+  }
+
+  const ksMap = {
+    KeyW: document.getElementById('ks-w'),
+    KeyA: document.getElementById('ks-a'),
+    KeyS: document.getElementById('ks-s'),
+    KeyD: document.getElementById('ks-d'),
+    Space: document.getElementById('ks-space'),
+    LMB: document.getElementById('ks-lmb'),
+    RMB: document.getElementById('ks-rmb')
+  };
+
+  // --- WebGL Shaders ---
+  const vsSrc = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec2 aUv;
+    attribute float aTile;
+    uniform mat4 uProj;
+    uniform mat4 uView;
+    varying vec2 vUv;
+    varying float vTile;
+    varying float vLight;
+    void main() {
+      gl_Position = uProj * uView * vec4(aPos, 1.0);
+      vUv = aUv;
+      vTile = aTile;
+      if (aNorm.y > 0.5) vLight = 1.0;
+      else if (aNorm.y < -0.5) vLight = 0.55;
+      else if (abs(aNorm.x) > 0.5) vLight = 0.8;
+      else vLight = 0.7;
+    }
+  `;
+  const fsSrc = `
+    precision mediump float;
+    uniform sampler2D uTex;
+    varying vec2 vUv;
+    varying float vTile;
+    varying float vLight;
+    void main() {
+      float tiles = 6.0;
+      vec2 uv = vec2((vTile + vUv.x) / tiles, vUv.y);
+      vec4 col = texture2D(uTex, uv);
+      gl_FragColor = vec4(col.rgb * vLight, col.a);
+    }
+  `;
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  // --- Procedural 16x16 Pixel Atlas (6 tiles) ---
+  function createAtlas() {
+    const c = document.createElement('canvas');
+    c.width = 96; c.height = 16;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(96, 16);
+    const d = img.data;
+
+    function hash(x, y, s) {
+      let n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
+      return n - Math.floor(n);
+    }
+
+    for (let t = 0; t < 6; t++) {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const px = t * 16 + x;
+          const idx = (y * 96 + px) * 4;
+          const rNoise = (hash(x, y, t) - 0.5) * 20;
+          let r = 128, g = 128, b = 128;
+
+          if (t === 0) {
+            r = 218 + rNoise * 0.5; g = 207 + rNoise * 0.5; b = 162 + rNoise * 0.5;
+          } else if (t === 1) {
+            r = 212 + rNoise * 0.6; g = 200 + rNoise * 0.6; b = 154 + rNoise * 0.6;
+          } else if (t === 2) {
+            r = 198 + rNoise * 0.6; g = 185 + rNoise * 0.6; b = 140 + rNoise * 0.6;
+          } else if (t === 3) {
+            const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -14 : 0;
+            r = 36 + rNoise * 0.4 + border;
+            g = 52 + rNoise * 0.4 + border;
+            b = 198 + rNoise * 0.5 + border;
+          } else if (t === 4) {
+            const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -25 : 0;
+            r = 248 + rNoise * 0.5 + border;
+            g = 205 + rNoise * 0.5 + border;
+            b = 45 + rNoise * 0.5 + border;
+          } else if (t === 5) {
+            r = 125 + rNoise; g = 125 + rNoise; b = 128 + rNoise;
+          }
+
+          d[idx] = Math.max(0, Math.min(255, r));
+          d[idx + 1] = Math.max(0, Math.min(255, g));
+          d[idx + 2] = Math.max(0, Math.min(255, b));
+          d[idx + 3] = 255;
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  createAtlas();
+
+  // --- World Storage ---
+  const world = new Map();
+  const placedKeys = new Set();
+  const keyOf = (x, y, z) => `${x},${y},${z}`;
+  function getBlock(x, y, z) { return world.get(keyOf(x, y, z)) || 0; }
+  function setBlock(x, y, z, id, isPlayer = false) {
+    const k = keyOf(x, y, z);
+    if (id === 0) {
+      world.delete(k);
+      placedKeys.delete(k);
+    } else {
+      world.set(k, id);
+      if (isPlayer) placedKeys.add(k);
+    }
+    meshDirty = true;
+  }
+
+  function buildArena() {
+    world.clear();
+    placedKeys.clear();
+    for (let x = -2; x <= 2; x++) {
+      for (let z = -2; z <= 2; z++) {
+        setBlock(x, 63, z, 1);
+        setBlock(x, 62, z, 2);
+        setBlock(x, 61, z, 5);
+      }
+    }
+    for (let x = -2; x <= 2; x++) {
+      for (let z = -34; z <= -30; z++) {
+        setBlock(x, 63, z, 4);
+        setBlock(x, 62, z, 5);
+      }
+    }
+    meshDirty = true;
+  }
+
+  // --- Mesh Builder ---
+  let meshDirty = true;
+  let vertexCount = 0;
+  const vbo = gl.createBuffer();
+  const aPos = gl.getAttribLocation(prog, 'aPos');
+  const aNorm = gl.getAttribLocation(prog, 'aNorm');
+  const aUv = gl.getAttribLocation(prog, 'aUv');
+  const aTile = gl.getAttribLocation(prog, 'aTile');
+
+  const FACES = [
+    { dir: [0, 1, 0], corners: [[0,1,1],[1,1,1],[1,1,0],[0,1,0]], tileFn: id => id === 1 ? 0 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) },
+    { dir: [0,-1, 0], corners: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]], tileFn: id => id === 1 ? 2 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) },
+    { dir: [1, 0, 0], corners: [[1,0,1],[1,0,0],[1,1,0],[1,1,1]], tileFn: id => id === 1 ? 1 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) },
+    { dir: [-1,0, 0], corners: [[0,0,0],[0,0,1],[0,1,1],[0,1,0]], tileFn: id => id === 1 ? 1 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) },
+    { dir: [0, 0, 1], corners: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]], tileFn: id => id === 1 ? 1 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) },
+    { dir: [0, 0,-1], corners: [[1,0,0],[0,0,0],[0,1,0],[1,1,0]], tileFn: id => id === 1 ? 1 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) }
+  ];
+  const UVS = [[0,1],[1,1],[1,0],[0,0]];
+  const IDX = [0,1,2, 0,2,3];
+
+  function rebuildMesh() {
+    const data = [];
+    for (const [k, id] of world.entries()) {
+      const [bx, by, bz] = k.split(',').map(Number);
+      for (const f of FACES) {
+        const nx = bx + f.dir[0], ny = by + f.dir[1], nz = bz + f.dir[2];
+        if (getBlock(nx, ny, nz) !== 0) continue;
+        const tile = f.tileFn(id);
+        for (const i of IDX) {
+          const c = f.corners[i];
+          const uv = UVS[i];
+          data.push(
+            bx + c[0], by + c[1], bz + c[2],
+            f.dir[0], f.dir[1], f.dir[2],
+            uv[0], uv[1],
+            tile
+          );
+        }
+      }
+    }
+    const arr = new Float32Array(data);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+    vertexCount = arr.length / 9;
+    meshDirty = false;
+  }
+
+  const lineVbo = gl.createBuffer();
+  const BOX_EDGES = [
+    [0,0,0, 1,0,0], [1,0,0, 1,0,1], [1,0,1, 0,0,1], [0,0,1, 0,0,0],
+    [0,1,0, 1,1,0], [1,1,0, 1,1,1], [1,1,1, 0,1,1], [0,1,1, 0,1,0],
+    [0,0,0, 0,1,0], [1,0,0, 1,1,0], [1,0,1, 1,1,1], [0,0,1, 0,1,1]
+  ];
+
+  // --- Minecraft 1.8.9 MCP Exact Constants & State ---
+  const TICK_RATE = 20;
+  const DT = 1 / TICK_RATE;
+  const PLAYER_HALF_W = 0.3;
+  const PLAYER_H = 1.8;
+  const EYE_STAND = 1.62;
+  const EYE_SNEAK = 1.54;
+  const STEP_HEIGHT = 0.6;
+  const BASE_FOV = 100;
+  const INITIAL_YAW = 0;
+  const INITIAL_PITCH = 0.35;
+
+  // Exact Minecraft 1.8.9 mouse sensitivity curve (0.49 = 49% for 4:3 + FOV 100)
+  const MC_SENSITIVITY = 0.49;
+  const fSens = MC_SENSITIVITY * 0.6 + 0.2;
+  const MC_MOUSE_MULT = (fSens * fSens * fSens) * 8.0 * 0.15 * (Math.PI / 180);
+
+  const player = {
+    x: 0.5, y: 64.0, z: 0.5,
+    prevX: 0.5, prevY: 64.0, prevZ: 0.5,
+    vx: 0, vy: 0, vz: 0,
+    yaw: INITIAL_YAW,
+    pitch: INITIAL_PITCH,
+    onGround: true,
+    sprinting: false,
+    sneaking: false,
+    eyeHeight: EYE_STAND,
+    jumpTicks: 0,
+    rightClickDelayTimer: 0,
+    distanceWalkedModified: 0,
+    prevDistanceWalkedModified: 0,
+    cameraYaw: 0,
+    prevCameraYaw: 0
+  };
+
+  let vanillaDelayTicks = 4;
+  let runStarted = false;
+  let runFinished = false;
+  let runTime = 0;
+  let bestTime = null;
+  let blocksPlacedCount = 0;
+  let msgTimeout = null;
+
+  const lmbClicks = [];
+  const rmbClicks = [];
+
+  function showMessage(text, color = '#55FF55') {
+    msgEl.textContent = text;
+    msgEl.style.color = color;
+    msgEl.style.opacity = '1';
+    clearTimeout(msgTimeout);
+    msgTimeout = setTimeout(() => { msgEl.style.opacity = '0'; }, 1500);
+  }
+
+  function resetRun(clearBlocks = true) {
+    if (clearBlocks) {
+      for (const k of Array.from(placedKeys)) {
+        world.delete(k);
+        placedKeys.delete(k);
+      }
+      meshDirty = true;
+    }
+    player.x = 0.5; player.y = 64.0; player.z = 0.5;
+    player.prevX = 0.5; player.prevY = 64.0; player.prevZ = 0.5;
+    player.vx = 0; player.vy = 0; player.vz = 0;
+    player.yaw = INITIAL_YAW;
+    player.pitch = INITIAL_PITCH;
+    player.onGround = true;
+    player.sprinting = false;
+    player.jumpTicks = 0;
+    player.rightClickDelayTimer = 0;
+    player.distanceWalkedModified = 0;
+    player.prevDistanceWalkedModified = 0;
+    player.cameraYaw = 0;
+    player.prevCameraYaw = 0;
+    runStarted = false;
+    runFinished = false;
+    runTime = 0;
+    blocksPlacedCount = 0;
+    statTime.textContent = '0.000';
+    statSpeed.textContent = '0.00 m/s';
+    ksComboEl.textContent = 'No Combo';
+    refillWoolStacks();
+  }
+
+  buildArena();
+  window._mc = { world, placedKeys, player, markDirty: () => { meshDirty = true; } };
+  resetRun(false);
+
+  // --- Input Handling ---
+  const keys = {};
+  let lastWPress = 0;
+  let rmbHeld = false;
+  let rmbClickedThisTick = false;
+  let lmbClickedThisTick = false;
+
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (ksMap[code]) ksMap[code].classList.add('active');
+
+    if (code.startsWith('Digit')) {
+      const num = parseInt(code.replace('Digit', ''), 10);
+      if (num >= 1 && num <= 9) selectSlot(num - 1);
+    }
+
+    if (code === 'KeyW' && !keys['KeyW']) {
+      const now = performance.now();
+      if (now - lastWPress < 280 && !player.sneaking) {
+        player.sprinting = true;
+      }
+      lastWPress = now;
+    }
+    if (code === 'ControlLeft' || code === 'ControlRight') {
+      if (!player.sneaking) player.sprinting = true;
+    }
+    if (code === 'KeyR' && !keys['KeyR']) {
+      resetRun(true);
+      showMessage('СБРОС', '#FFFF55');
+    }
+    
+    keys[code] = true;
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    keys[code] = false;
+    if (ksMap[code]) ksMap[code].classList.remove('active');
+    if (code === 'KeyW') {
+      player.sprinting = false;
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    for (const k in keys) keys[k] = false;
+    rmbHeld = false;
+    player.rightClickDelayTimer = 0;
+    Object.values(ksMap).forEach(el => el.classList.remove('active'));
+  });
+
+  window.addEventListener('wheel', (e) => {
+    if (document.pointerLockElement !== canvas) return;
+    if (e.deltaY > 0) selectSlot(selectedSlot + 1);
+    else if (e.deltaY < 0) selectSlot(selectedSlot - 1);
+  });
+
+  overlay.addEventListener('click', () => {
+    canvas.requestPointerLock();
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement === canvas) {
+      overlay.style.display = 'none';
+    } else {
+      overlay.style.display = 'flex';
+      rmbHeld = false;
+      player.rightClickDelayTimer = 0;
+      Object.values(ksMap).forEach(el => el.classList.remove('active'));
+    }
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement !== canvas) return;
+    player.yaw -= e.movementX * MC_MOUSE_MULT;
+    player.pitch -= e.movementY * MC_MOUSE_MULT;
+    const maxPitch = Math.PI / 2 - 0.001;
+    player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
+  });
+
+  window.addEventListener('mousedown', (e) => {
+    if (document.pointerLockElement !== canvas) return;
+    const now = performance.now();
+    if (e.button === 2) {
+      rmbHeld = true;
+      rmbClickedThisTick = true;
+      player.rightClickDelayTimer = 0;
+      rmbClicks.push(now);
+      ksMap.RMB.classList.add('active');
+    } else if (e.button === 0) {
+      lmbClickedThisTick = true;
+      lmbClicks.push(now);
+      ksMap.LMB.classList.add('active');
+    }
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 2) {
+      rmbHeld = false;
+      player.rightClickDelayTimer = 0;
+      ksMap.RMB.classList.remove('active');
+    } else if (e.button === 0) {
+      ksMap.LMB.classList.remove('active');
+    }
+  });
+
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // --- Exact Voxel DDA Raycast (4.5m Survival Reach) ---
+  function getLookDir() {
+    const cp = Math.cos(player.pitch);
+    return [
+      -Math.sin(player.yaw) * cp,
+      Math.sin(player.pitch),
+      -Math.cos(player.yaw) * cp
+    ];
+  }
+
+  function raycast(maxDist = 4.5) {
+    const ox = player.x;
+    const oy = player.y + player.eyeHeight;
+    const oz = player.z;
+    const [dx, dy, dz] = getLookDir();
+
+    let bx = Math.floor(ox);
+    let by = Math.floor(oy);
+    let bz = Math.floor(oz);
+
+    const stepX = dx > 0 ? 1 : (dx < 0 ? -1 : 0);
+    const stepY = dy > 0 ? 1 : (dy < 0 ? -1 : 0);
+    const stepZ = dz > 0 ? 1 : (dz < 0 ? -1 : 0);
+
+    const tDeltaX = stepX !== 0 ? Math.abs(1 / dx) : Infinity;
+    const tDeltaY = stepY !== 0 ? Math.abs(1 / dy) : Infinity;
+    const tDeltaZ = stepZ !== 0 ? Math.abs(1 / dz) : Infinity;
+
+    let tMaxX = stepX > 0 ? (bx + 1 - ox) * tDeltaX : (stepX < 0 ? (ox - bx) * tDeltaX : Infinity);
+    let tMaxY = stepY > 0 ? (by + 1 - oy) * tDeltaY : (stepY < 0 ? (oy - by) * tDeltaY : Infinity);
+    let tMaxZ = stepZ > 0 ? (bz + 1 - oz) * tDeltaZ : (stepZ < 0 ? (oz - bz) * tDeltaZ : Infinity);
+
+    let nx = 0, ny = 0, nz = 0;
+    let t = 0;
+
+    while (t <= maxDist) {
+      const id = getBlock(bx, by, bz);
+      if (id !== 0) {
+        return { bx, by, bz, nx, ny, nz, id };
+      }
+      if (tMaxX < tMaxY) {
+        if (tMaxX < tMaxZ) {
+          bx += stepX; t = tMaxX; tMaxX += tDeltaX;
+          nx = -stepX; ny = 0; nz = 0;
+        } else {
+          bz += stepZ; t = tMaxZ; tMaxZ += tDeltaZ;
+          nx = 0; ny = 0; nz = -stepZ;
+        }
+      } else {
+        if (tMaxY < tMaxZ) {
+          by += stepY; t = tMaxY; tMaxY += tDeltaY;
+          nx = 0; ny = -stepY; nz = 0;
+        } else {
+          bz += stepZ; t = tMaxZ; tMaxZ += tDeltaZ;
+          nx = 0; ny = 0; nz = -stepZ;
+        }
+      }
+    }
+    return null;
+  }
+
+  function aabbIntersectsBlock(px, py, pz, bx, by, bz) {
+    return (
+      px + PLAYER_HALF_W > bx && px - PLAYER_HALF_W < bx + 1 &&
+      py + PLAYER_H > by && py < by + 1 &&
+      pz + PLAYER_HALF_W > bz && pz - PLAYER_HALF_W < bz + 1
+    );
+  }
+
+  function tryPlaceBlock() {
+    if (!(selectedSlot in woolStacks)) return false;
+
+    const hit = raycast(4.5);
+    if (!hit) return false;
+    const tx = hit.bx + hit.nx;
+    const ty = hit.by + hit.ny;
+    const tz = hit.bz + hit.nz;
+    if (getBlock(tx, ty, tz) !== 0) return false;
+    if (aabbIntersectsBlock(player.x, player.y, player.z, tx, ty, tz)) return false;
+
+    setBlock(tx, ty, tz, 3, true);
+    blocksPlacedCount++;
+    ksComboEl.textContent = `${blocksPlacedCount} Blocks`;
+
+    woolStacks[selectedSlot]--;
+    if (woolStacks[selectedSlot] <= 10) {
+      woolStacks[selectedSlot] = 64;
+    }
+    updateHotbarUI();
+
+    if (!runStarted && !runFinished) runStarted = true;
+    return true;
+  }
+
+  function tryBreakBlock() {
+    const hit = raycast(4.5);
+    if (!hit) return;
+    if (placedKeys.has(keyOf(hit.bx, hit.by, hit.bz))) {
+      setBlock(hit.bx, hit.by, hit.bz, 0);
+    }
+  }
+
+  // --- Exact MCP 1.8.9 AABB Collision & Sneak Edge-Clamping + StepHeight ---
+  function getCollidingBoxes(bb) {
+    const boxes = [];
+    const x0 = Math.floor(bb[0]);
+    const x1 = Math.floor(bb[3] + 1.0);
+    const y0 = Math.floor(bb[1]);
+    const y1 = Math.floor(bb[4] + 1.0);
+    const z0 = Math.floor(bb[2]);
+    const z1 = Math.floor(bb[5] + 1.0);
+
+    for (let bx = x0; bx <= x1; bx++) {
+      for (let by = y0; by <= y1; by++) {
+        for (let bz = z0; bz <= z1; bz++) {
+          if (getBlock(bx, by, bz) !== 0) {
+            boxes.push([bx, by, bz, bx + 1, by + 1, bz + 1]);
+          }
+        }
+      }
+    }
+    return boxes;
+  }
+
+  function hasCollidingBoxes(bb) {
+    const x0 = Math.floor(bb[0]);
+    const x1 = Math.floor(bb[3]);
+    const y0 = Math.floor(bb[1]);
+    const y1 = Math.floor(bb[4]);
+    const z0 = Math.floor(bb[2]);
+    const z1 = Math.floor(bb[5]);
+
+    for (let bx = x0; bx <= x1; bx++) {
+      for (let by = y0; by <= y1; by++) {
+        for (let bz = z0; bz <= z1; bz++) {
+          if (getBlock(bx, by, bz) !== 0) {
+            if (bx + 1 > bb[0] && bx < bb[3] &&
+                by + 1 > bb[1] && by < bb[4] &&
+                bz + 1 > bb[2] && bz < bb[5]) {
+              return true;
+            }
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  function calculateYOffset(bb, other, offsetY) {
+    if (other[3] > bb[0] && other[0] < bb[3] && other[5] > bb[2] && other[2] < bb[5]) {
+      if (offsetY > 0.0 && other[1] >= bb[4]) {
+        const d = other[1] - bb[4];
+        if (d < offsetY) offsetY = d;
+      } else if (offsetY < 0.0 && other[4] <= bb[1]) {
+        const d = other[4] - bb[1];
+        if (d > offsetY) offsetY = d;
+      }
+    }
+    return offsetY;
+  }
+
+  function calculateXOffset(bb, other, offsetX) {
+    if (other[4] > bb[1] && other[1] < bb[4] && other[5] > bb[2] && other[2] < bb[5]) {
+      if (offsetX > 0.0 && other[0] >= bb[3]) {
+        const d = other[0] - bb[3];
+        if (d < offsetX) offsetX = d;
+      } else if (offsetX < 0.0 && other[3] <= bb[0]) {
+        const d = other[3] - bb[0];
+        if (d > offsetX) offsetX = d;
+      }
+    }
+    return offsetX;
+  }
+
+  function calculateZOffset(bb, other, offsetZ) {
+    if (other[4] > bb[1] && other[1] < bb[4] && other[3] > bb[0] && other[0] < bb[3]) {
+      if (offsetZ > 0.0 && other[2] >= bb[5]) {
+        const d = other[2] - bb[5];
+        if (d < offsetZ) offsetZ = d;
+      } else if (offsetZ < 0.0 && other[5] <= bb[2]) {
+        const d = other[5] - bb[2];
+        if (d > offsetZ) offsetZ = d;
+      }
+    }
+    return offsetZ;
+  }
+
+  function addCoord(bb, x, y, z) {
+    return [
+      x < 0 ? bb[0] + x : bb[0],
+      y < 0 ? bb[1] + y : bb[1],
+      z < 0 ? bb[2] + z : bb[2],
+      x > 0 ? bb[3] + x : bb[3],
+      y > 0 ? bb[4] + y : bb[4],
+      z > 0 ? bb[5] + z : bb[5]
+    ];
+  }
+
+  function offsetBB(bb, dx, dy, dz) {
+    return [bb[0] + dx, bb[1] + dy, bb[2] + dz, bb[3] + dx, bb[4] + dy, bb[5] + dz];
+  }
+
+  function moveEntity189(dx, dy, dz) {
+    let bb = [
+      player.x - PLAYER_HALF_W, player.y, player.z - PLAYER_HALF_W,
+      player.x + PLAYER_HALF_W, player.y + PLAYER_H, player.z + PLAYER_HALF_W
+    ];
+
+    if (player.onGround && player.sneaking) {
+      const step = 0.05;
+      while (dx !== 0.0 && !hasCollidingBoxes(offsetBB(bb, dx, -1.0, 0.0))) {
+        if (dx < step && dx >= -step) dx = 0.0;
+        else if (dx > 0.0) dx -= step;
+        else dx += step;
+      }
+      while (dz !== 0.0 && !hasCollidingBoxes(offsetBB(bb, 0.0, -1.0, dz))) {
+        if (dz < step && dz >= -step) dz = 0.0;
+        else if (dz > 0.0) dz -= step;
+        else dz += step;
+      }
+      while (dx !== 0.0 && dz !== 0.0 && !hasCollidingBoxes(offsetBB(bb, dx, -1.0, dz))) {
+        if (dx < step && dx >= -step) dx = 0.0;
+        else if (dx > 0.0) dx -= step;
+        else dx += step;
+
+        if (dz < step && dz >= -step) dz = 0.0;
+        else if (dz > 0.0) dz -= step;
+        else dz += step;
+      }
+    }
+
+    const origDx = dx, origDy = dy, origDz = dz;
+    const savedBB = bb.slice();
+    const broad = getCollidingBoxes(addCoord(bb, dx, dy, dz));
+
+    for (const box of broad) dy = calculateYOffset(bb, box, dy);
+    bb = offsetBB(bb, 0.0, dy, 0.0);
+
+    for (const box of broad) dx = calculateXOffset(bb, box, dx);
+    bb = offsetBB(bb, dx, 0.0, 0.0);
+
+    for (const box of broad) dz = calculateZOffset(bb, box, dz);
+    bb = offsetBB(bb, 0.0, 0.0, dz);
+
+    const wasOnGround = player.onGround || (origDy !== dy && origDy < 0.0);
+    if (STEP_HEIGHT > 0.0 && wasOnGround && !player.sneaking && (origDx !== dx || origDz !== dz)) {
+      const preStepDx = dx, preStepDy = dy, preStepDz = dz;
+      const preStepBB = bb.slice();
+
+      let stepBB = savedBB.slice();
+      let sDy = STEP_HEIGHT;
+      let sDx = origDx;
+      let sDz = origDz;
+      const stepBroad = getCollidingBoxes(addCoord(stepBB, sDx, sDy, sDz));
+
+      for (const box of stepBroad) sDy = calculateYOffset(stepBB, box, sDy);
+      stepBB = offsetBB(stepBB, 0.0, sDy, 0.0);
+
+      for (const box of stepBroad) sDx = calculateXOffset(stepBB, box, sDx);
+      stepBB = offsetBB(stepBB, sDx, 0.0, 0.0);
+
+      for (const box of stepBroad) sDz = calculateZOffset(stepBB, box, sDz);
+      stepBB = offsetBB(stepBB, 0.0, 0.0, sDz);
+
+      let downDy = -sDy;
+      for (const box of stepBroad) downDy = calculateYOffset(stepBB, box, downDy);
+      stepBB = offsetBB(stepBB, 0.0, downDy, 0.0);
+
+      if (preStepDx * preStepDx + preStepDz * preStepDz >= sDx * sDx + sDz * sDz) {
+        dx = preStepDx;
+        dy = preStepDy;
+        dz = preStepDz;
+        bb = preStepBB;
+      } else {
+        dx = sDx;
+        dy = sDy + downDy;
+        dz = sDz;
+        bb = stepBB;
+      }
+    }
+
+    player.x = (bb[0] + bb[3]) * 0.5;
+    player.y = bb[1];
+    player.z = (bb[2] + bb[5]) * 0.5;
+
+    player.onGround = (origDy !== dy && origDy < 0.0);
+    if (origDx !== dx) player.vx = 0.0;
+    if (origDy !== dy) player.vy = 0.0;
+    if (origDz !== dz) player.vz = 0.0;
+  }
+
+  // --- Exact MCP 1.8.9 Minecraft.runTick() ---
+  function gameTick() {
+    player.prevX = player.x;
+    player.prevY = player.y;
+    player.prevZ = player.z;
+    player.prevDistanceWalkedModified = player.distanceWalkedModified;
+    player.prevCameraYaw = player.cameraYaw;
+
+    // 1. Update MovementInputFromOptions
+    player.sneaking = !!keys['KeyZ'];
+    player.eyeHeight = player.sneaking ? EYE_SNEAK : EYE_STAND;
+
+    let moveForward = 0.0;
+    let moveStrafe = 0.0;
+    if (keys['KeyW']) moveForward += 1.0;
+    if (keys['KeyS']) moveForward -= 1.0;
+    if (keys['KeyA']) moveStrafe += 1.0;
+    if (keys['KeyD']) moveStrafe -= 1.0;
+
+    if (player.sneaking) {
+      moveForward *= 0.3;
+      moveStrafe *= 0.3;
+      player.sprinting = false;
+    }
+
+    if (moveForward < 0.8) {
+      player.sprinting = false;
+    }
+
+    // 2. Vanilla MCP 1.8.9 rightClickDelayTimer metronome
+     if (lmbClickedThisTick) {
+      tryBreakBlock();
+      lmbClickedThisTick = false;
+    }
+    if (rmbClickedThisTick) {
+      tryPlaceBlock();
+      player.rightClickDelayTimer = vanillaDelayTicks;
+      rmbClickedThisTick = false;
+    } else if (rmbHeld) {
+      if (player.rightClickDelayTimer > 0) {
+        player.rightClickDelayTimer--;
+      }
+      if (player.rightClickDelayTimer === 0) {
+        tryPlaceBlock();
+        player.rightClickDelayTimer = vanillaDelayTicks;
+      }
+    }
+    
+    if ((moveForward !== 0 || moveStrafe !== 0) && !runStarted && !runFinished && player.z < -2.0) {
+      runStarted = true;
+    }
+
+    // 3. EntityLivingBase.onLivingUpdate()
+    if (player.jumpTicks > 0) {
+      player.jumpTicks--;
+    }
+
+    if (Math.abs(player.vx) < 0.005) player.vx = 0.0;
+    if (Math.abs(player.vy) < 0.005) player.vy = 0.0;
+    if (Math.abs(player.vz) < 0.005) player.vz = 0.0;
+
+    if (keys['Space'] && player.onGround && player.jumpTicks === 0) {
+      player.vy = 0.42;
+      if (player.sprinting) {
+        player.vx -= Math.sin(player.yaw) * 0.2;
+        player.vz -= Math.cos(player.yaw) * 0.2;
+      }
+      player.onGround = false;
+      player.jumpTicks = 10;
+    }
+
+    const inputStrafe = moveStrafe * 0.98;
+    const inputForward = moveForward * 0.98;
+
+    let slipperiness = 0.91;
+    if (player.onGround) {
+      slipperiness = 0.6 * 0.91;
+    }
+
+    const f3 = 0.16277136 / (slipperiness * slipperiness * slipperiness);
+    let moveFactor;
+    if (player.onGround) {
+      const aiMoveSpeed = player.sprinting ? 0.13 : 0.10;
+      moveFactor = aiMoveSpeed * f3;
+    } else {
+      moveFactor = player.sprinting ? 0.026 : 0.0192;
+    }
+
+    let dist = inputStrafe * inputStrafe + inputForward * inputForward;
+    if (dist >= 1e-4) {
+      dist = Math.sqrt(dist);
+      if (dist < 1.0) dist = 1.0;
+      dist = moveFactor / dist;
+      const strafe = inputStrafe * dist;
+      const forward = inputForward * dist;
+      const sinYaw = Math.sin(player.yaw);
+      const cosYaw = Math.cos(player.yaw);
+
+      player.vx += -forward * sinYaw - strafe * cosYaw;
+      player.vz += -forward * cosYaw + strafe * sinYaw;
+    }
+
+    moveEntity189(player.vx, player.vy, player.vz);
+
+    const dispX = player.x - player.prevX;
+    const dispZ = player.z - player.prevZ;
+    player.distanceWalkedModified += Math.hypot(dispX, dispZ) * 0.6;
+
+    const horizSpeed = Math.hypot(dispX, dispZ) * TICK_RATE;
+    statSpeed.textContent = `${horizSpeed.toFixed(2)} m/s`;
+
+    player.vy -= 0.08;
+    player.vy *= 0.9800000190734863;
+    player.vx *= slipperiness;
+    player.vz *= slipperiness;
+
+    let bobTarget = Math.hypot(player.vx, player.vz);
+    if (!player.onGround) bobTarget = 0.0;
+    if (bobTarget > 0.1) bobTarget = 0.1;
+    player.cameraYaw += (bobTarget - player.cameraYaw) * 0.4;
+
+    if (runStarted && !runFinished) {
+      runTime += DT;
+      statTime.textContent = runTime.toFixed(3);
+    }
+
+    if (!runFinished && player.onGround) {
+      const underBlock = getBlock(Math.floor(player.x), Math.floor(player.y - 0.1), Math.floor(player.z));
+      if (underBlock === 4) {
+        runFinished = true;
+        runStarted = false;
+        if (bestTime === null || runTime < bestTime) {
+          bestTime = runTime;
+          statBest.textContent = `Best: ${bestTime.toFixed(3)}`;
+          showMessage(`НОВЫЙ РЕКОРД: ${runTime.toFixed(3)} с!`, '#FFD700');
+        } else {
+          showMessage(`ФИНИШ! ${runTime.toFixed(3)} с`, '#55FF55');
+        }
+        setTimeout(() => resetRun(true), 1500);
+      }
+    }
+
+    if (player.y < 52.0) {
+      resetRun(true);
+      showMessage('УПАЛ В ПУСТОТУ', '#FF5555');
+    }
+  }
+
+  // --- Matrix Math & MCP 1.8.9 View Bobbing ---
+  function perspective(fovRad, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovRad / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, (2 * far * near) * nf, 0
+    ]);
+  }
+
+  function viewMatrixWithBobbing(x, y, z, yaw, pitch, alpha) {
+    const f = player.distanceWalkedModified - player.prevDistanceWalkedModified;
+    const f1 = -(player.distanceWalkedModified + f * alpha);
+    const f2 = player.prevCameraYaw + (player.cameraYaw - player.prevCameraYaw) * alpha;
+
+    const bobX = Math.sin(f1 * Math.PI) * f2 * 0.10;
+    const bobY = -Math.abs(Math.cos(f1 * Math.PI) * f2) * 0.18;
+    const bobRoll = (Math.sin(f1 * Math.PI) * f2 * 1.1) * (Math.PI / 180);
+
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+    const rx = cy, ry = 0, rz = -sy;
+    const ux = sy * sp, uy = cp, uz = cy * sp;
+    const fx = sy * cp, fy = -sp, fz = cy * cp;
+
+    const cr = Math.cos(bobRoll), sr = Math.sin(bobRoll);
+    const rrx = rx * cr + ux * sr;
+    const rry = ry * cr + uy * sr;
+    const rrz = rz * cr + uz * sr;
+
+    const uux = -rx * sr + ux * cr;
+    const uuy = -ry * sr + uy * cr;
+    const uuz = -rz * sr + uz * cr;
+
+    const tx = -(rrx * x + rry * y + rrz * z) - bobX;
+    const ty = -(uux * x + uuy * y + uuz * z) - bobY;
+    const tz = -(fx * x + fy * y + fz * z);
+
+    return new Float32Array([
+      rrx, uux, fx, 0,
+      rry, uuy, fy, 0,
+      rrz, uuz, fz, 0,
+      tx, ty, tz, 1
+    ]);
+  }
+
+  const uProj = gl.getUniformLocation(prog, 'uProj');
+  const uView = gl.getUniformLocation(prog, 'uView');
+
+  // --- Render Loop ---
+  let lastTime = performance.now();
+  let accumulator = 0;
+  let dynamicFov = BASE_FOV;
+  let frameCounter = 0;
+  let fpsTimer = lastTime;
+
+  function render(now) {
+    const frameDt = Math.min(0.1, (now - lastTime) / 1000);
+    lastTime = now;
+    accumulator += frameDt;
+
+    frameCounter++;
+    if (now - fpsTimer >= 500) {
+      const fps = Math.round((frameCounter * 1000) / (now - fpsTimer));
+      fpsVal.textContent = `${fps} FPS`;
+      frameCounter = 0;
+      fpsTimer = now;
+    }
+
+    while (lmbClicks.length && now - lmbClicks[0] > 1000) lmbClicks.shift();
+    while (rmbClicks.length && now - rmbClicks[0] > 1000) rmbClicks.shift();
+    cpsLmbEl.textContent = `${lmbClicks.length} CPS`;
+    cpsRmbEl.textContent = `${rmbClicks.length} CPS`;
+
+    while (accumulator >= DT) {
+      gameTick();
+      accumulator -= DT;
+    }
+
+    const alpha = accumulator / DT;
+
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      gl.viewport(0, 0, w, h);
+    }
+
+    if (meshDirty) rebuildMesh();
+
+    const targetFov = player.sprinting ? BASE_FOV * 1.1 : BASE_FOV;
+    dynamicFov += (targetFov - dynamicFov) * 0.15;
+
+    const ix = player.prevX + (player.x - player.prevX) * alpha;
+    const iy = player.prevY + (player.y - player.prevY) * alpha;
+    const iz = player.prevZ + (player.z - player.prevZ) * alpha;
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.clearColor(0.53, 0.81, 0.98, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const stretchedAspect = 4 / 3;
+    const proj = perspective(dynamicFov * Math.PI / 180, stretchedAspect, 0.05, 250.0);
+    const view = viewMatrixWithBobbing(ix, iy + player.eyeHeight, iz, player.yaw, player.pitch, alpha);
+
+    gl.uniformMatrix4fv(uProj, false, proj);
+    gl.uniformMatrix4fv(uView, false, view);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    const stride = 9 * 4;
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(aNorm);
+    gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, stride, 3 * 4);
+    gl.enableVertexAttribArray(aUv);
+    gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, stride, 6 * 4);
+    gl.enableVertexAttribArray(aTile);
+    gl.vertexAttribPointer(aTile, 1, gl.FLOAT, false, stride, 8 * 4);
+
+    gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+
+    const hit = raycast(4.5);
+    if (hit) {
+      const eps = 0.002;
+      const lines = [];
+      for (const e of BOX_EDGES) {
+        lines.push(
+          hit.bx + e[0] + (e[0] ? eps : -eps), hit.by + e[1] + (e[1] ? eps : -eps), hit.bz + e[2] + (e[2] ? eps : -eps),
+          0, 1, 0, 0, 0, 5,
+          hit.bx + e[3] + (e[3] ? eps : -eps), hit.by + e[4] + (e[4] ? eps : -eps), hit.bz + e[5] + (e[5] ? eps : -eps),
+          0, 1, 0, 0, 0, 5
+        );
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lines), gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, stride, 6 * 4);
+      gl.vertexAttribPointer(aTile, 1, gl.FLOAT, false, stride, 8 * 4);
+      gl.drawArrays(gl.LINES, 0, 24);
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+})();
+</script>
+<script>
+(() => {
+  const perf = document.getElementById('perf');
+  const canvas = document.getElementById('game');
+  if (!perf || !canvas) return;
+
+  // Загружаем сохранённую сенсу или ставим дефолт v19 (49%)
+  let sensPercent = parseInt(localStorage.getItem('mc189_sens_pct') || '49', 10);
+
+  function calcMult(pct) {
+    const s = (pct / 100);
+    const f = s * 0.6 + 0.2;
+    return (f * f * f) * 8.0 * 0.15 * (Math.PI / 180);
+  }
+
+  const baseMult = calcMult(49);
+
+  // Выводим индикатор сенсы в правый верхний угол
+  const sensEl = document.createElement('div');
+  sensEl.style.color = '#AAAAAA';
+  sensEl.textContent = `Sens: ${sensPercent}% (- / +)`;
+  perf.appendChild(sensEl);
+
+  function setSens(pct) {
+    sensPercent = Math.max(10, Math.min(200, pct));
+    localStorage.setItem('mc189_sens_pct', String(sensPercent));
+    sensEl.textContent = `Sens: ${sensPercent}% (- / +)`;
+  }
+
+  // Клавиши "-" и "=" (плюс) меняют чувствительность с шагом 2%
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Minus') {
+      setSens(sensPercent - 2);
+    } else if (e.code === 'Equal') {
+      setSens(sensPercent + 2);
+    }
+  });
+
+  // Корректируем дельту поворота под выбранный процент 1.8.9
+  document.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement !== canvas) return;
+    const ratio = calcMult(sensPercent) / baseMult;
+    if (Math.abs(ratio - 1) < 1e-6) return;
+    // Компенсируем разницу между базовой сенсой 49% и новой
+    const extraScale = ratio - 1;
+    Object.defineProperty(e, 'movementX', { value: e.movementX * (1 + extraScale) });
+    Object.defineProperty(e, 'movementY', { value: e.movementY * (1 + extraScale) });
+  }, true);
+})();
+</script>
+<script>
+(() => {
+  const perf = document.getElementById('perf');
+  <script>
+(() => {
+  const canvas = document.getElementById('game');
+  if (!canvas) return;
+
+  let devClickEnabled = false;
+  let rmbDown = false;
+  let clickTimer = null;
+
+  function scheduleNextPulse() {
+    if (!devClickEnabled || !rmbDown || document.pointerLockElement !== canvas) return;
+    const delay = 33 + Math.random() * 17; // 20–30 CPS
+    clickTimer = setTimeout(() => {
+      if (!devClickEnabled || !rmbDown || document.pointerLockElement !== canvas) return;
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 2, bubbles: true }));
+      window.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
+      scheduleNextPulse();
+    }, delay);
+  }
+
+      // Скрытое переключение: клавиша \ над Enter (RU/EN)
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Backslash' && !e.repeat) {
+      e.preventDefault();
+      e.stopPropagation();
+      devClickEnabled = !devClickEnabled;
+      if (!devClickEnabled && clickTimer) {
+        clearTimeout(clickTimer);
+        clickTimer = null;
+      } else if (devClickEnabled && rmbDown) {
+        scheduleNextPulse();
+      }
+    }
+  }, true);
+
+  window.addEventListener('mousedown', (e) => {
+    if (e.button === 2 && e.isTrusted) {
+      rmbDown = true;
+      if (devClickEnabled && !clickTimer) scheduleNextPulse();
+    }
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 2 && e.isTrusted) {
+      rmbDown = false;
+      if (clickTimer) {
+        clearTimeout(clickTimer);
+        clickTimer = null;
+      }
+    }
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement !== canvas) {
+      rmbDown = false;
+      if (clickTimer) {
+        clearTimeout(clickTimer);
+        clickTimer = null;
+      }
+    }
+  });
+})();
+</script>
+<script>
+(() => {
+  const viewport = document.getElementById('viewport');
+  const gameCanvas = document.getElementById('game');
+  if (!viewport || !gameCanvas) return;
+
+  const defaultCfg = {
+    x: 0.42, y: -0.38, z: -1.18, size: 0.28,
+    rotY: 45, rotX: 0, rotZ: 0, swingTime: 0.42
+  };
+  let cfg = { ...defaultCfg };
+  try {
+    const saved = JSON.parse(localStorage.getItem('mc189_hand_cfg'));
+    if (saved) cfg = { ...defaultCfg, ...saved };
+  } catch (e) {}
+
+  function saveCfg() {
+    try { localStorage.setItem('mc189_hand_cfg', JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  const menu = document.createElement('div');
+  menu.style.cssText = 'display:none;position:absolute;top:50%;left:30px;transform:translateY(-50%);width:270px;background:rgba(18,20,26,0.92);border:2px solid #3a4f7a;padding:14px;color:#fff;font-family:"Courier New",Courier,monospace;z-index:30;box-shadow:0 8px 24px rgba(0,0,0,0.6);user-select:none;';
+  menu.innerHTML = '<div style="font-size:15px;font-weight:bold;margin-bottom:10px;color:#55FFFF;display:flex;justify-content:space-between;"><span>Item Size & Pos</span><span style="font-size:11px;color:#aaa;">[H] закрыть</span></div><div id="hand-sliders" style="display:flex;flex-direction:column;gap:8px;font-size:12px;"></div><div style="display:flex;gap:8px;margin-top:12px;"><button id="hand-reset" style="flex:1;padding:6px;background:#aa4444;color:#fff;border:1px solid #551111;cursor:pointer;font-family:inherit;">Сброс</button><button id="hand-resume" style="flex:1;padding:6px;background:#55aa55;color:#fff;border:1px solid #224422;cursor:pointer;font-family:inherit;">В игру</button></div>';
+  viewport.appendChild(menu);
+
+  const slidersBox = menu.querySelector('#hand-sliders');
+  const paramsList = Array.of(
+    { key: 'size', label: 'Item Size', min: 0.10, max: 0.80, step: 0.01 },
+    { key: 'x', label: 'X Position', min: -0.50, max: 1.20, step: 0.01 },
+    { key: 'y', label: 'Y Position', min: -1.20, max: 0.50, step: 0.01 },
+    { key: 'z', label: 'Z Position', min: -2.00, max: -0.30, step: 0.02 },
+    { key: 'rotY', label: 'Yaw (Поворот)', min: -180, max: 180, step: 1 },
+    { key: 'rotX', label: 'Pitch (Наклон)', min: -90, max: 90, step: 1 },
+    { key: 'rotZ', label: 'Roll (Крен)', min: -90, max: 90, step: 1 },
+    { key: 'swingTime', label: 'Swing Time (сек)', min: 0.15, max: 0.80, step: 0.01 }
+  );
+
+  const inputsMap = {};
+  for (const p of paramsList) {
+    const row = document.createElement('div');
+    row.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:2px;"><span>${p.label}</span><span style="color:#FFFF55;">${cfg[p.key]}</span></div><input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${cfg[p.key]}" style="width:100%;cursor:pointer;">`;
+    slidersBox.appendChild(row);
+    const inp = row.querySelector('input');
+    const valSpan = row.querySelector('span:last-child');
+    inputsMap[p.key] = { inp, valSpan };
+    inp.addEventListener('input', () => {
+      cfg[p.key] = parseFloat(inp.value);
+      valSpan.textContent = cfg[p.key];
+      saveCfg();
+    });
+  }
+
+  let menuOpen = false;
+  function toggleMenu(forceState) {
+    menuOpen = (typeof forceState === 'boolean') ? forceState : !menuOpen;
+    menu.style.display = menuOpen ? 'block' : 'none';
+    if (menuOpen) {
+      if (document.pointerLockElement === gameCanvas) document.exitPointerLock();
+      const mainOverlay = document.getElementById('overlay');
+      if (mainOverlay) mainOverlay.style.display = 'none';
+    } else {
+      gameCanvas.requestPointerLock();
+    }
+  }
+
+  menu.querySelector('#hand-reset').addEventListener('click', () => {
+    cfg = { ...defaultCfg };
+    for (const p of paramsList) {
+      inputsMap[p.key].inp.value = cfg[p.key];
+      inputsMap[p.key].valSpan.textContent = cfg[p.key];
+    }
+    saveCfg();
+  });
+  menu.querySelector('#hand-resume').addEventListener('click', () => toggleMenu(false));
+
+  const perf = document.getElementById('perf');
+  if (perf) {
+    const hint = document.createElement('div');
+    hint.style.color = '#AAAAAA';
+    hint.textContent = 'Hand GUI: [H]';
+    perf.appendChild(hint);
+  }
+  const handCanvas = document.createElement('canvas');
+  handCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;';
+  viewport.appendChild(handCanvas);
+
+  const gl = handCanvas.getContext('webgl', { alpha: true, antialias: false });
+  if (!gl) return;
+
+  function compile(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return s;
+  }
+
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, `
+    attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUv;
+    uniform mat4 uProj; uniform mat4 uModel;
+    varying vec2 vUv; varying float vLight;
+    void main() {
+      gl_Position = uProj * uModel * vec4(aPos, 1.0);
+      vUv = aUv;
+      vec3 n = normalize(mat3(uModel) * aNorm);
+      if (n.y > 0.4) vLight = 1.0;
+      else if (n.y < -0.4) vLight = 0.55;
+      else if (abs(n.x) > 0.4) vLight = 0.82;
+      else vLight = 0.72;
+    }
+  `));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, `
+    precision mediump float;
+    uniform sampler2D uTex; varying vec2 vUv; varying float vLight;
+    void main() { vec4 c = texture2D(uTex, vUv); gl_FragColor = vec4(c.rgb * vLight, c.a); }
+  `));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const texCanvas = document.createElement('canvas');
+  texCanvas.width = 16; texCanvas.height = 16;
+  const ctx = texCanvas.getContext('2d');
+  const img = ctx.createImageData(16, 16);
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const i = (y * 16 + x) * 4;
+      const n = (Math.sin(x * 127.1 + y * 311.7 + 224.1) * 43758.5453) % 1;
+      const rNoise = (Math.abs(n) - 0.5) * 20;
+      const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -14 : 0;
+      img.data[i] = Math.max(0, Math.min(255, 36 + rNoise * 0.4 + border));
+      img.data[i + 1] = Math.max(0, Math.min(255, 52 + rNoise * 0.4 + border));
+      img.data[i + 2] = Math.max(0, Math.min(255, 198 + rNoise * 0.5 + border));
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, texCanvas);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+  const faces = Array.of(
+    { n: Array.of(0, 1, 0),  v: Array.of(Array.of(-0.5, 0.5, 0.5), Array.of(0.5, 0.5, 0.5), Array.of(0.5, 0.5, -0.5), Array.of(-0.5, 0.5, -0.5)) },
+    { n: Array.of(0, -1, 0), v: Array.of(Array.of(-0.5, -0.5, -0.5), Array.of(0.5, -0.5, -0.5), Array.of(0.5, -0.5, 0.5), Array.of(-0.5, -0.5, 0.5)) },
+    { n: Array.of(1, 0, 0),  v: Array.of(Array.of(0.5, -0.5, 0.5), Array.of(0.5, -0.5, -0.5), Array.of(0.5, 0.5, -0.5), Array.of(0.5, 0.5, 0.5)) },
+    { n: Array.of(-1, 0, 0), v: Array.of(Array.of(-0.5, -0.5, -0.5), Array.of(-0.5, -0.5, 0.5), Array.of(-0.5, 0.5, 0.5), Array.of(-0.5, 0.5, -0.5)) },
+    { n: Array.of(0, 0, 1),  v: Array.of(Array.of(-0.5, -0.5, 0.5), Array.of(0.5, -0.5, 0.5), Array.of(0.5, 0.5, 0.5), Array.of(-0.5, 0.5, 0.5)) },
+    { n: Array.of(0, 0, -1), v: Array.of(Array.of(0.5, -0.5, -0.5), Array.of(-0.5, -0.5, -0.5), Array.of(-0.5, 0.5, -0.5), Array.of(0.5, 0.5, -0.5)) }
+  );
+  const uvs = Array.of(Array.of(0, 1), Array.of(1, 1), Array.of(1, 0), Array.of(0, 0));
+  const idx = Array.of(0, 1, 2, 0, 2, 3);
+  const verts = Array.of();
+  for (const f of faces) {
+    for (const k of idx) {
+      verts.push(f.v[k][0], f.v[k][1], f.v[k][2], f.n[0], f.n[1], f.n[2], uvs[k][0], uvs[k][1]);
+    }
+  }
+  const vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+
+  const aPos = gl.getAttribLocation(prog, 'aPos');
+  const aNorm = gl.getAttribLocation(prog, 'aNorm');
+  const aUv = gl.getAttribLocation(prog, 'aUv');
+  const uProj = gl.getUniformLocation(prog, 'uProj');
+  const uModel = gl.getUniformLocation(prog, 'uModel');
+
+  function mul(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+      }
+    }
+    return out;
+  }
+  function trans(x, y, z) { return new Float32Array(Array.of(1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1)); }
+  function scale(s) { return new Float32Array(Array.of(s,0,0,0, 0,s,0,0, 0,0,s,0, 0,0,0,1)); }
+  function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array(Array.of(c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1)); }
+  function rotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array(Array.of(1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1)); }
+  function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array(Array.of(c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1)); }
+  function persp(fovDeg, aspect, n, f) {
+    const t = 1 / Math.tan((fovDeg * Math.PI / 180) / 2);
+    const nf = 1 / (n - f);
+    return new Float32Array(Array.of(t/aspect,0,0,0, 0,t,0,0, 0,0,(f+n)*nf,-1, 0,0,2*f*n*nf,0));
+  }
+  let swingProg = 0, isSwinging = false, selectedSlot = 0;
+  let walkPhase = 0, walkAmp = 0, rmbHeld = false, holdTimer = 0;
+  const keys = {};
+  const woolSlots = new Set(Array.of(0, 1, 2, 8));
+
+  function triggerSwing() {
+    if (!woolSlots.has(selectedSlot)) return;
+    if (!isSwinging || swingProg >= 0.65) { isSwinging = true; swingProg = 0; }
+  }
+
+  window.addEventListener('mousedown', (e) => {
+    if (document.pointerLockElement !== gameCanvas) return;
+    if (e.button === 2) { rmbHeld = true; holdTimer = 0; triggerSwing(); }
+    else if (e.button === 0) triggerSwing();
+  });
+  window.addEventListener('mouseup', (e) => { if (e.button === 2) { rmbHeld = false; holdTimer = 0; } });
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'KeyH' && !e.repeat) toggleMenu();
+    if (e.code.startsWith('Digit')) {
+      const d = parseInt(e.code.replace('Digit', ''), 10);
+      if (d >= 1 && d <= 9) selectedSlot = d - 1;
+    }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  window.addEventListener('wheel', (e) => {
+    if (document.pointerLockElement !== gameCanvas) return;
+    if (e.deltaY > 0) selectedSlot = (selectedSlot + 1) % 9;
+    else if (e.deltaY < 0) selectedSlot = (selectedSlot + 8) % 9;
+  });
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement === gameCanvas && menuOpen) { menuOpen = false; menu.style.display = 'none'; }
+    if (document.pointerLockElement !== gameCanvas) { rmbHeld = false; holdTimer = 0; }
+  });
+
+  let lastT = performance.now();
+  function renderHand(now) {
+    const dt = Math.min(0.1, (now - lastT) / 1000);
+    lastT = now;
+
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    if (handCanvas.width !== w || handCanvas.height !== h) {
+      handCanvas.width = w; handCanvas.height = h; gl.viewport(0, 0, w, h);
+    }
+
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    if (woolSlots.has(selectedSlot)) {
+      if (rmbHeld && document.pointerLockElement === gameCanvas) {
+        holdTimer += dt;
+        if (holdTimer >= 0.20) { holdTimer %= 0.20; triggerSwing(); }
+      }
+      if (isSwinging) {
+        swingProg += dt / cfg.swingTime;
+        if (swingProg >= 1) { swingProg = 0; isSwinging = false; }
+      }
+
+      const moving = keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD'];
+      walkAmp += ((moving ? 1.0 : 0.0) - walkAmp) * Math.min(1, dt * 10);
+      walkPhase += dt * 9.5;
+
+      const f = isSwinging ? swingProg : 0;
+      const f1 = Math.sin(f * Math.PI);
+      const f2 = Math.sin(Math.sqrt(f) * Math.PI);
+
+      const swingTx = -f2 * 0.28;
+      const swingTy = Math.sin(Math.sqrt(f) * Math.PI * 2.0) * 0.14;
+      const swingTz = -f1 * 0.14;
+      const bobX = Math.sin(walkPhase) * 0.015 * walkAmp;
+      const bobY = -Math.abs(Math.cos(walkPhase)) * 0.015 * walkAmp;
+
+      let m = trans(cfg.x + swingTx + bobX, cfg.y + swingTy + bobY, cfg.z + swingTz);
+      m = mul(m, rotY(cfg.rotY * Math.PI / 180));
+      m = mul(m, rotX(cfg.rotX * Math.PI / 180));
+      m = mul(m, rotZ(cfg.rotZ * Math.PI / 180));
+      m = mul(m, rotY(-f2 * 18 * Math.PI / 180));
+      m = mul(m, rotZ(-f2 * 18 * Math.PI / 180));
+      m = mul(m, rotX(-f1 * 72 * Math.PI / 180));
+      m = mul(m, scale(cfg.size));
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+      gl.useProgram(prog);
+      gl.uniformMatrix4fv(uProj, false, persp(70, 4 / 3, 0.05, 10.0));
+      gl.uniformMatrix4fv(uModel, false, m);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 32, 0);
+      gl.enableVertexAttribArray(aNorm); gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 32, 12);
+      gl.enableVertexAttribArray(aUv); gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 32, 24);
+      gl.drawArrays(gl.TRIANGLES, 0, 36);
+    }
+    requestAnimationFrame(renderHand);
+  }
+  requestAnimationFrame(renderHand);
+})();
+</script>
+<script>
+(() => {
+  const viewport = document.getElementById('viewport');
+  const gameCanvas = document.getElementById('game');
+  const oldCross = document.getElementById('crosshair');
+  if (!viewport || !gameCanvas) return;
+
+  // Прячем стандартный CSS-крестик, заменяем его на свой пиксельный canvas
+  if (oldCross) oldCross.style.display = 'none';
+
+  const GRID = 15; // Сетка 15x15 (центр ровно в пикселе 7, 7)
+  const crossCanvas = document.createElement('canvas');
+  crossCanvas.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:11;image-rendering:pixelated;';
+  viewport.appendChild(crossCanvas);
+
+  // Дефолтный прицел (классический крестик 1.8.9)
+  const defaultPixels = Array.from({ length: GRID }, () => Array(GRID).fill(0));
+  for (let i = 3; i <= 11; i++) {
+    defaultPixels[7][i] = 1;
+    defaultPixels[i][7] = 1;
+  }
+
+  let state = {
+    pixels: defaultPixels.map(r => r.slice()),
+    scale: 2,
+    invert: true
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('mc189_custom_crosshair'));
+    if (saved && Array.isArray(saved.pixels) && saved.pixels.length === GRID) {
+      state = { ...state, ...saved };
+    }
+  } catch (e) {}
+
+  function saveCrosshair() {
+    try { localStorage.setItem('mc189_custom_crosshair', JSON.stringify(state)); } catch (e) {}
+  }
+
+  function renderCrosshair() {
+    const s = state.scale;
+    crossCanvas.width = GRID * s;
+    crossCanvas.height = GRID * s;
+    crossCanvas.style.width = `${GRID * s}px`;
+    crossCanvas.style.height = `${GRID * s}px`;
+    crossCanvas.style.mixBlendMode = state.invert ? 'difference' : 'normal';
+
+    const ctx = crossCanvas.getContext('2d');
+    ctx.clearRect(0, 0, crossCanvas.width, crossCanvas.height);
+    ctx.fillStyle = '#ffffff';
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) {
+        if (state.pixels[y][x]) {
+          ctx.fillRect(x * s, y * s, s, s);
+        }
+      }
+    }
+  }
+
+  // --- Интерфейс редактора прицела (клавиша G / П) ---
+  const editor = document.createElement('div');
+  editor.style.cssText = 'display:none;position:absolute;top:50%;right:30px;transform:translateY(-50%);width:276px;background:rgba(18,20,26,0.94);border:2px solid #3a4f7a;padding:14px;color:#fff;font-family:"Courier New",Courier,monospace;z-index:32;box-shadow:0 8px 24px rgba(0,0,0,0.65);user-select:none;';
+  editor.innerHTML = `
+    <div style="font-size:15px;font-weight:bold;margin-bottom:6px;color:#55FF55;display:flex;justify-content:space-between;">
+      <span>Crosshair Editor</span>
+      <span style="font-size:11px;color:#aaa;">[G] закрыть</span>
+    </div>
+    <div style="font-size:11px;color:#ccc;margin-bottom:10px;">ЛКМ — поставить | ПКМ — убрать</div>
+    <div id="ch-grid" style="display:grid;grid-template-columns:repeat(15,16px);gap:1px;background:#333;border:1px solid #555;width:max-content;margin:0 auto 10px auto;"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:8px;">
+      <span>Размер: <b id="ch-scale-val" style="color:#FFFF55;">${state.scale}x</b></span>
+      <button id="ch-scale-btn" style="padding:3px 8px;background:#2f3a4f;color:#fff;border:1px solid #556;cursor:pointer;font-family:inherit;">1x / 2x / 3x</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:12px;">
+      <span>Инверсия 1.8.9:</span>
+      <button id="ch-inv-btn" style="padding:3px 8px;background:#2f3a4f;color:#fff;border:1px solid #556;cursor:pointer;font-family:inherit;">${state.invert ? 'ВКЛ' : 'ВЫКЛ'}</button>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button id="ch-clear" style="flex:1;padding:6px;background:#555;color:#fff;border:1px solid #333;cursor:pointer;font-family:inherit;">Очистить</button>
+      <button id="ch-reset" style="flex:1;padding:6px;background:#aa4444;color:#fff;border:1px solid #551111;cursor:pointer;font-family:inherit;">Сброс</button>
+      <button id="ch-done" style="flex:1;padding:6px;background:#55aa55;color:#fff;border:1px solid #224422;cursor:pointer;font-family:inherit;">Готово</button>
+    </div>
+  `;
+  viewport.appendChild(editor);
+
+  const gridEl = editor.querySelector('#ch-grid');
+  const cells = Array.from({ length: GRID }, () => Array(GRID));
+  let paintMode = null; // 1 = рисовать, 0 = стирать
+
+  function updateGridUI() {
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) {
+        const active = state.pixels[y][x] === 1;
+        const isCenter = (x === 7 && y === 7);
+        cells[y][x].style.background = active ? '#55FF55' : (isCenter ? '#2b2f3a' : '#181a20');
+      }
+    }
+  }
+
+  for (let y = 0; y < GRID; y++) {
+    for (let x = 0; x < GRID; x++) {
+      const cell = document.createElement('div');
+      cell.style.cssText = 'width:16px;height:16px;cursor:crosshair;';
+      cell.addEventListener('contextmenu', (e) => e.preventDefault());
+      cell.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.button === 0) paintMode = 1;
+        else if (e.button === 2) paintMode = 0;
+        else return;
+        state.pixels[y][x] = paintMode;
+        updateGridUI();
+        renderCrosshair();
+        saveCrosshair();
+      });
+      cell.addEventListener('mouseenter', () => {
+        if (paintMode === null) return;
+        state.pixels[y][x] = paintMode;
+        updateGridUI();
+        renderCrosshair();
+        saveCrosshair();
+      });
+      gridEl.appendChild(cell);
+      cells[y][x] = cell;
+    }
+  }
+
+  window.addEventListener('mouseup', () => { paintMode = null; });
+  editor.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  editor.querySelector('#ch-scale-btn').addEventListener('click', () => {
+    state.scale = (state.scale % 3) + 1;
+    editor.querySelector('#ch-scale-val').textContent = `${state.scale}x`;
+    renderCrosshair();
+    saveCrosshair();
+  });
+
+  editor.querySelector('#ch-inv-btn').addEventListener('click', (e) => {
+    state.invert = !state.invert;
+    e.target.textContent = state.invert ? 'ВКЛ' : 'ВЫКЛ';
+    renderCrosshair();
+    saveCrosshair();
+  });
+
+  editor.querySelector('#ch-clear').addEventListener('click', () => {
+    state.pixels = Array.from({ length: GRID }, () => Array(GRID).fill(0));
+    updateGridUI();
+    renderCrosshair();
+    saveCrosshair();
+  });
+
+  editor.querySelector('#ch-reset').addEventListener('click', () => {
+    state.pixels = defaultPixels.map(r => r.slice());
+    state.scale = 2;
+    state.invert = true;
+    editor.querySelector('#ch-scale-val').textContent = '2x';
+    editor.querySelector('#ch-inv-btn').textContent = 'ВКЛ';
+    updateGridUI();
+    renderCrosshair();
+    saveCrosshair();
+  });
+
+  let editorOpen = false;
+  function toggleEditor(force) {
+    editorOpen = (typeof force === 'boolean') ? force : !editorOpen;
+    editor.style.display = editorOpen ? 'block' : 'none';
+    if (editorOpen) {
+      if (document.pointerLockElement === gameCanvas) document.exitPointerLock();
+      const mainOverlay = document.getElementById('overlay');
+      if (mainOverlay) mainOverlay.style.display = 'none';
+    } else {
+      gameCanvas.requestPointerLock();
+    }
+  }
+
+  editor.querySelector('#ch-done').addEventListener('click', () => toggleEditor(false));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyG' && !e.repeat) toggleEditor();
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement === gameCanvas && editorOpen) {
+      editorOpen = false;
+      editor.style.display = 'none';
+    }
+  });
+
+  const perf = document.getElementById('perf');
+  if (perf) {
+    const hint = document.createElement('div');
+    hint.style.color = '#AAAAAA';
+    hint.textContent = 'Crosshair: [G]';
+    perf.appendChild(hint);
+  }
+
+  updateGridUI();
+  renderCrosshair();
+})();
+</script>
+<script>
+(() => {
+  // Генерируем пиксельную изометрическую 3D-иконку блока шерсти 32x32 как в GUI 1.8.9
+  function createIsometricWoolIcon() {
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 32;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    // 1. Генерируем базовую текстуру 16x16
+    const tex = document.createElement('canvas');
+    tex.width = 16;
+    tex.height = 16;
+    const tctx = tex.getContext('2d');
+    const img = tctx.createImageData(16, 16);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const i = (y * 16 + x) * 4;
+        const n = Math.abs((Math.sin(x * 127.1 + y * 311.7 + 224.1) * 43758.5453) % 1);
+        const rNoise = (n - 0.5) * 22;
+        const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -14 : 0;
+        img.data[i]     = Math.max(0, Math.min(255, 36 + rNoise * 0.4 + border));
+        img.data[i + 1] = Math.max(0, Math.min(255, 52 + rNoise * 0.4 + border));
+        img.data[i + 2] = Math.max(0, Math.min(255, 198 + rNoise * 0.5 + border));
+        img.data[i + 3] = 255;
+      }
+    }
+    tctx.putImageData(img, 0, 0);
+
+    // 2. Рисуем 3 видимые грани изометрического куба (Верх, Лево, Право)
+    // Верхняя грань (самая светлая, 100%)
+    ctx.save();
+    ctx.setTransform(0.86, 0.44, -0.86, 0.44, 16, 2.2);
+    ctx.drawImage(tex, 0, 0, 16, 16);
+    ctx.restore();
+
+    // Левая грань (82% яркости)
+    ctx.save();
+    ctx.setTransform(0.86, 0.44, 0, 0.96, 2.24, 9.24);
+    ctx.drawImage(tex, 0, 0, 16, 16);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.restore();
+
+    // Правая грань (65% яркости)
+    ctx.save();
+    ctx.setTransform(0.86, -0.44, 0, 0.96, 16, 16.28);
+    ctx.drawImage(tex, 0, 0, 16, 16);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.restore();
+
+    return c.toDataURL();
+  }
+
+  const iconUrl = createIsometricWoolIcon();
+  const activeSlots = new Set([0, 1, 2, 8]);
+  const slots = document.querySelectorAll('#hotbar .hb-slot');
+
+  slots.forEach((slotEl, idx) => {
+    if (activeSlots.has(idx)) {
+      const iconBox = slotEl.querySelector('.item-wool');
+      if (iconBox) {
+        iconBox.style.cssText = `
+          width: 26px; height: 26px;
+          background: url("${iconUrl}") center/contain no-repeat;
+          image-rendering: pixelated;
+          border: none;
+        `;
+      }
+    } else {
+      // Очищаем слоты 4, 5, 6, 7, 8
+      slotEl.innerHTML = '';
+    }
+  });
+})();
+</script>
+<script>
+(() => {
+  const mc = window._mc;
+  const viewport = document.getElementById('viewport');
+  const gameCanvas = document.getElementById('game');
+  const perf = document.getElementById('perf');
+  if (!mc || !viewport || !gameCanvas) return;
+
+  // Загружаем сохранённые настройки трассы
+  let trackDist = parseInt(localStorage.getItem('mc189_track_dist') || '28', 10);
+  let followHeight = localStorage.getItem('mc189_follow_y') === '1';
+
+  let currentFinishDist = 28;
+  let currentFinishY = 63;
+
+  function setWorldBlock(x, y, z, id) {
+    const k = `${x},${y},${z}`;
+    if (id === 0) mc.world.delete(k);
+    else mc.world.set(k, id);
+  }
+
+  function rebuildFinishPlatform(dist, topY) {
+    // 1. Удаляем старую финишную платформу
+    const oldZEnd = -(2 + currentFinishDist);
+    const oldZStart = oldZEnd - 4;
+    for (let x = -2; x <= 2; x++) {
+      for (let z = oldZStart; z <= oldZEnd; z++) {
+        setWorldBlock(x, currentFinishY, z, 0);
+        setWorldBlock(x, currentFinishY - 1, z, 0);
+      }
+    }
+
+    // 2. Ставим новую финишную платформу на нужной дистанции и высоте
+    currentFinishDist = dist;
+    currentFinishY = topY;
+    const newZEnd = -(2 + dist);
+    const newZStart = newZEnd - 4;
+    for (let x = -2; x <= 2; x++) {
+      for (let z = newZStart; z <= newZEnd; z++) {
+        setWorldBlock(x, topY, z, 4);     // Золотой блок (финиш)
+        setWorldBlock(x, topY - 1, z, 5); // Камень снизу
+      }
+    }
+    mc.markDirty();
+  }
+
+  // Применяем сохранённую дистанцию при старте
+  if (trackDist !== 28) {
+    rebuildFinishPlatform(trackDist, 63);
+  }
+
+  // --- Меню настройки трассы (клавиша M / Ь) ---
+  const panel = document.createElement('div');
+  panel.style.cssText = 'display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:290px;background:rgba(18,20,26,0.94);border:2px solid #e6b800;padding:15px;color:#fff;font-family:"Courier New",Courier,monospace;z-index:35;box-shadow:0 8px 24px rgba(0,0,0,0.7);user-select:none;';
+  panel.innerHTML = `
+    <div style="font-size:15px;font-weight:bold;margin-bottom:10px;color:#FFFF55;display:flex;justify-content:space-between;">
+      <span>Настройка трассы</span>
+      <span style="font-size:11px;color:#aaa;">[M] закрыть</span>
+    </div>
+    <div style="font-size:12px;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+        <span>Длина дорожки:</span>
+        <b id="tr-dist-val" style="color:#55FF55;">${trackDist} блоков</b>
+      </div>
+      <input type="range" id="tr-dist-inp" min="10" max="100" step="1" value="${trackDist}" style="width:100%;cursor:pointer;">
+      <div style="display:flex;gap:4px;margin-top:6px;">
+        <button class="tr-preset" data-d="15" style="flex:1;padding:3px;background:#2b3242;color:#fff;border:1px solid #445;cursor:pointer;font-family:inherit;font-size:11px;">15</button>
+        <button class="tr-preset" data-d="28" style="flex:1;padding:3px;background:#2b3242;color:#fff;border:1px solid #445;cursor:pointer;font-family:inherit;font-size:11px;">28</button>
+        <button class="tr-preset" data-d="45" style="flex:1;padding:3px;background:#2b3242;color:#fff;border:1px solid #445;cursor:pointer;font-family:inherit;font-size:11px;">45</button>
+        <button class="tr-preset" data-d="64" style="flex:1;padding:3px;background:#2b3242;color:#fff;border:1px solid #445;cursor:pointer;font-family:inherit;font-size:11px;">64</button>
+        <button class="tr-preset" data-d="100" style="flex:1;padding:3px;background:#2b3242;color:#fff;border:1px solid #445;cursor:pointer;font-family:inherit;font-size:11px;">100</button>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:14px;padding-top:8px;border-top:1px solid #333;">
+      <span>Подъём финиша по Y:</span>
+      <button id="tr-follow-btn" style="padding:4px 10px;background:${followHeight ? '#55aa55' : '#444'};color:#fff;border:1px solid #222;cursor:pointer;font-family:inherit;font-weight:bold;">
+        ${followHeight ? 'ВКЛ' : 'ВЫКЛ'}
+      </button>
+    </div>
+    <button id="tr-close-btn" style="width:100%;padding:7px;background:#55aa55;color:#fff;border:1px solid #224422;cursor:pointer;font-family:inherit;font-weight:bold;">В игру</button>
+  `;
+  viewport.appendChild(panel);
+
+  const distValEl = panel.querySelector('#tr-dist-val');
+  const distInpEl = panel.querySelector('#tr-dist-inp');
+  const followBtn = panel.querySelector('#tr-follow-btn');
+
+  function updateDist(newDist) {
+    trackDist = Math.max(10, Math.min(100, newDist));
+    distInpEl.value = trackDist;
+    distValEl.textContent = `${trackDist} блоков`;
+    localStorage.setItem('mc189_track_dist', String(trackDist));
+    rebuildFinishPlatform(trackDist, currentFinishY);
+  }
+
+  distInpEl.addEventListener('input', () => updateDist(parseInt(distInpEl.value, 10)));
+  panel.querySelectorAll('.tr-preset').forEach(btn => {
+    btn.addEventListener('click', () => updateDist(parseInt(btn.dataset.d, 10)));
+  });
+
+  followBtn.addEventListener('click', () => {
+    followHeight = !followHeight;
+    localStorage.setItem('mc189_follow_y', followHeight ? '1' : '0');
+    followBtn.style.background = followHeight ? '#55aa55' : '#444';
+    followBtn.textContent = followHeight ? 'ВКЛ' : 'ВЫКЛ';
+    if (!followHeight && currentFinishY !== 63) {
+      rebuildFinishPlatform(trackDist, 63);
+    }
+  });
+
+  let panelOpen = false;
+  function togglePanel(force) {
+    panelOpen = (typeof force === 'boolean') ? force : !panelOpen;
+    panel.style.display = panelOpen ? 'block' : 'none';
+    if (panelOpen) {
+      if (document.pointerLockElement === gameCanvas) document.exitPointerLock();
+      const mainOverlay = document.getElementById('overlay');
+      if (mainOverlay) mainOverlay.style.display = 'none';
+    } else {
+      gameCanvas.requestPointerLock();
+    }
+  }
+
+  panel.querySelector('#tr-close-btn').addEventListener('click', () => togglePanel(false));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyM' && !e.repeat) togglePanel();
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement === gameCanvas && panelOpen) {
+      panelOpen = false;
+      panel.style.display = 'none';
+    }
+  });
+
+  if (perf) {
+    const hint = document.createElement('div');
+    hint.style.color = '#AAAAAA';
+    hint.textContent = 'Track / Finish Y: [M]';
+    perf.appendChild(hint);
+  }
+
+  // --- Отслеживание высоты игрока для подъёма финиша ---
+  function trackPlayerHeight() {
+    const p = mc.player;
+    if (p) {
+      if (followHeight) {
+        // Если игрок стоит на блоке выше стартового (onGround), поднимаем финиш под его уровень ног
+        if (p.onGround) {
+          const standBlockY = Math.max(63, Math.floor(p.y - 0.05));
+          if (standBlockY !== currentFinishY) {
+            rebuildFinishPlatform(trackDist, standBlockY);
+          }
+        }
+      } else if (currentFinishY !== 63) {
+        rebuildFinishPlatform(trackDist, 63);
+      }
+    }
+    requestAnimationFrame(trackPlayerHeight);
+  }
+  requestAnimationFrame(trackPlayerHeight);
+})();
+</script>
+<script>
+(() => {
+  const viewport = document.getElementById('viewport');
+  const gameCanvas = document.getElementById('game');
+  const perf = document.getElementById('perf');
+  const pingEl = document.getElementById('ping-val');
+  const fpsEl = document.getElementById('fps-val');
+  const ksRoot = document.getElementById('keystrokes');
+  if (!viewport || !gameCanvas || !ksRoot) return;
+
+  if (pingEl) pingEl.remove();
+
+  if (fpsEl) {
+    let frames = 0;
+    let lastFpsTime = performance.now();
+    function measureRealFps(now) {
+      frames++;
+      const elapsed = now - lastFpsTime;
+      if (elapsed >= 250) {
+        const realFps = Math.round((frames * 1000) / elapsed);
+        fpsEl.textContent = `${realFps} FPS`;
+        frames = 0;
+        lastFpsTime = now;
+      }
+      requestAnimationFrame(measureRealFps);
+    }
+    requestAnimationFrame(measureRealFps);
+  }
+
+  const defaultKsCfg = {
+    showMouse: true, showSpace: true, showCombo: true,
+    useArrows: false, outline: false, chroma: false,
+    scale: 1.0, bgAlpha: 0.58, accentColor: '#ffffff', radius: 4
+  };
+
+  let ksCfg = { ...defaultKsCfg };
+  try {
+    const saved = JSON.parse(localStorage.getItem('mc189_ks_cfg'));
+    if (saved) ksCfg = { ...defaultKsCfg, ...saved };
+  } catch (e) {}
+
+  function saveKsCfg() {
+    try { localStorage.setItem('mc189_ks_cfg', JSON.stringify(ksCfg)); } catch (e) {}
+  }
+
+  const keyEls = {
+    w: document.getElementById('ks-w'),
+    a: document.getElementById('ks-a'),
+    s: document.getElementById('ks-s'),
+    d: document.getElementById('ks-d'),
+    lmb: document.getElementById('ks-lmb'),
+    rmb: document.getElementById('ks-rmb'),
+    space: document.getElementById('ks-space'),
+    combo: document.getElementById('ks-combo')
+  };
+
+  const dynamicStyle = document.createElement('style');
+  document.head.appendChild(dynamicStyle);
+
+  function applyKsVisuals() {
+    ksRoot.style.transformOrigin = 'top left';
+    ksRoot.style.transform = `scale(${ksCfg.scale})`;
+
+    if (keyEls.w) keyEls.w.textContent = ksCfg.useArrows ? '▲' : 'W';
+    if (keyEls.a) keyEls.a.textContent = ksCfg.useArrows ? '◄' : 'A';
+    if (keyEls.s) keyEls.s.textContent = ksCfg.useArrows ? '▼' : 'S';
+    if (keyEls.d) keyEls.d.textContent = ksCfg.useArrows ? '►' : 'D';
+
+    if (keyEls.lmb && keyEls.lmb.parentElement) keyEls.lmb.parentElement.style.display = ksCfg.showMouse ? 'flex' : 'none';
+    if (keyEls.space && keyEls.space.parentElement) keyEls.space.parentElement.style.display = ksCfg.showSpace ? 'flex' : 'none';
+    if (keyEls.combo && keyEls.combo.parentElement) keyEls.combo.parentElement.style.display = ksCfg.showCombo ? 'flex' : 'none';
+
+    const borderCss = ksCfg.outline ? `1.5px solid ${ksCfg.accentColor}` : '1px solid rgba(255,255,255,0.08)';
+    dynamicStyle.textContent = `
+     #keystrokes .ks-box {
+        background: rgba(15, 15, 18, ${ksCfg.bgAlpha}) !important;
+        border: ${borderCss} !important;
+        border-radius: ${ksCfg.radius}px !important;
+        color: ${ksCfg.accentColor} !important;
+      }
+      #keystrokes .ks-box.active {
+        background: ${ksCfg.accentColor} !important;
+        color: #111111 !important;
+        text-shadow: none !important;
+      }
+    `;
+  }
+
+  let chromaHue = 0;
+  function updateChroma() {
+    if (ksCfg.chroma) {
+      chromaHue = (chromaHue + 1.5) % 360;
+      const col = `hsl(${chromaHue}, 90%, 65%)`;
+      const borderCss = ksCfg.outline ? `1.5px solid ${col}` : '1px solid rgba(255,255,255,0.08)';
+      dynamicStyle.textContent = `
+        #keystrokes .ks-box {
+          background: rgba(15, 15, 18, ${ksCfg.bgAlpha}) !important;
+          border: ${borderCss} !important;
+          color: ${col} !important;
+        }
+        #keystrokes .ks-box.active {
+          background: ${col} !important;
+          color: #111111 !important;
+          text-shadow: none !important;
+        }
+      `;
+    }
+    requestAnimationFrame(updateChroma);
+  }
+  requestAnimationFrame(updateChroma);
+
+  const ksMenu = document.createElement('div');
+  ksMenu.style.cssText = 'display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:300px;background:rgba(18,20,26,0.95);border:2px solid #55aaff;padding:15px;color:#fff;font-family:"Courier New",Courier,monospace;z-index:36;box-shadow:0 8px 24px rgba(0,0,0,0.75);user-select:none;';
+
+  function btnHtml(id, label, active) {
+    return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;"><span>${label}</span><button id="${id}" style="padding:3px 10px;background:${active ? '#55aa55' : '#444'};color:#fff;border:1px solid #222;cursor:pointer;font-family:inherit;font-weight:bold;min-width:58px;">${active ? 'ВКЛ' : 'ВЫКЛ'}</button></div>`;
+  }
+
+  ksMenu.innerHTML = `
+    <div style="font-size:15px;font-weight:bold;margin-bottom:10px;color:#55FFFF;display:flex;justify-content:space-between;"><span>Keystrokes Mod</span><span style="font-size:11px;color:#aaa;">[K] закрыть</span></div>
+    <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:10px;">
+      ${btnHtml('ks-opt-mouse', 'Кнопки мыши (CPS)', ksCfg.showMouse)}
+      ${btnHtml('ks-opt-space', 'Полоска пробела', ksCfg.showSpace)}
+      ${btnHtml('ks-opt-combo', 'Счётчик блоков', ksCfg.showCombo)}
+      ${btnHtml('ks-opt-arrows', 'Стрелки (▲◄▼►)', ksCfg.useArrows)}
+      ${btnHtml('ks-opt-outline', 'Контур клавиш', ksCfg.outline)}
+      ${btnHtml('ks-opt-chroma', 'Chroma (перелив)', ksCfg.chroma)}
+    </div>
+    <div style="font-size:12px;margin-bottom:8px;border-top:1px solid #333;padding-top:8px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:2px;"><span>Масштаб HUD:</span><b id="ks-scale-val" style="color:#FFFF55;">${ksCfg.scale.toFixed(2)}x</b></div>
+      <input type="range" id="ks-scale-inp" min="0.6" max="1.6" step="0.05" value="${ksCfg.scale}" style="width:100%;cursor:pointer;">
+    </div>
+    <div style="font-size:12px;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:2px;"><span>Прозрачность фона:</span><b id="ks-alpha-val" style="color:#FFFF55;">${Math.round(ksCfg.bgAlpha * 100)}%</b></div>
+      <input type="range" id="ks-alpha-inp" min="0" max="1" step="0.05" value="${ksCfg.bgAlpha}" style="width:100%;cursor:pointer;">
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:12px;">
+      <span>Цвет текста/рамки:</span>
+      <input type="color" id="ks-color-inp" value="${ksCfg.accentColor}" style="width:46px;height:24px;border:none;background:none;cursor:pointer;">
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button id="ks-reset-btn" style="flex:1;padding:6px;background:#aa4444;color:#fff;border:1px solid #551111;cursor:pointer;font-family:inherit;">Сброс</button>
+      <button id="ks-close-btn" style="flex:1;padding:6px;background:#55aa55;color:#fff;border:1px solid #224422;cursor:pointer;font-family:inherit;font-weight:bold;">В игру</button>
+    </div>
+  `;
+  viewport.appendChild(ksMenu);
+  function bindToggle(id, propKey) {
+    const btn = ksMenu.querySelector(`#${id}`);
+    btn.addEventListener('click', () => {
+      ksCfg[propKey] = !ksCfg[propKey];
+      btn.style.background = ksCfg[propKey] ? '#55aa55' : '#444';
+      btn.textContent = ksCfg[propKey] ? 'ВКЛ' : 'ВЫКЛ';
+      applyKsVisuals();
+      saveKsCfg();
+    });
+  }
+
+  bindToggle('ks-opt-mouse', 'showMouse');
+  bindToggle('ks-opt-space', 'showSpace');
+  bindToggle('ks-opt-combo', 'showCombo');
+  bindToggle('ks-opt-arrows', 'useArrows');
+  bindToggle('ks-opt-outline', 'outline');
+  bindToggle('ks-opt-chroma', 'chroma');
+
+  const scaleInp = ksMenu.querySelector('#ks-scale-inp');
+  const scaleVal = ksMenu.querySelector('#ks-scale-val');
+  scaleInp.addEventListener('input', () => {
+    ksCfg.scale = parseFloat(scaleInp.value);
+    scaleVal.textContent = `${ksCfg.scale.toFixed(2)}x`;
+    applyKsVisuals();
+    saveKsCfg();
+  });
+
+  const alphaInp = ksMenu.querySelector('#ks-alpha-inp');
+  const alphaVal = ksMenu.querySelector('#ks-alpha-val');
+  alphaInp.addEventListener('input', () => {
+    ksCfg.bgAlpha = parseFloat(alphaInp.value);
+    alphaVal.textContent = `${Math.round(ksCfg.bgAlpha * 100)}%`;
+    applyKsVisuals();
+    saveKsCfg();
+  });
+
+  const colorInp = ksMenu.querySelector('#ks-color-inp');
+  colorInp.addEventListener('input', () => {
+    ksCfg.accentColor = colorInp.value;
+    ksCfg.chroma = false;
+    const chBtn = ksMenu.querySelector('#ks-opt-chroma');
+    chBtn.style.background = '#444';
+    chBtn.textContent = 'ВЫКЛ';
+    applyKsVisuals();
+    saveKsCfg();
+  });
+
+  ksMenu.querySelector('#ks-reset-btn').addEventListener('click', () => {
+    ksCfg = { ...defaultKsCfg };
+    scaleInp.value = ksCfg.scale;
+    scaleVal.textContent = '1.00x';
+    alphaInp.value = ksCfg.bgAlpha;
+    alphaVal.textContent = '58%';
+    colorInp.value = ksCfg.accentColor;
+    for (const [id, key] of Object.entries({
+      'ks-opt-mouse': 'showMouse', 'ks-opt-space': 'showSpace',
+      'ks-opt-combo': 'showCombo', 'ks-opt-arrows': 'useArrows',
+      'ks-opt-outline': 'outline', 'ks-opt-chroma': 'chroma'
+    })) {
+      const b = ksMenu.querySelector(`#${id}`);
+      b.style.background = ksCfg[key] ? '#55aa55' : '#444';
+      b.textContent = ksCfg[key] ? 'ВКЛ' : 'ВЫКЛ';
+    }
+    applyKsVisuals();
+    saveKsCfg();
+  });
+
+  let ksOpen = false;
+  function toggleKsMenu(force) {
+    ksOpen = (typeof force === 'boolean') ? force : !ksOpen;
+    ksMenu.style.display = ksOpen ? 'block' : 'none';
+    if (ksOpen) {
+      if (document.pointerLockElement === gameCanvas) document.exitPointerLock();
+      const mainOverlay = document.getElementById('overlay');
+      if (mainOverlay) mainOverlay.style.display = 'none';
+    } else {
+      gameCanvas.requestPointerLock();
+    }
+  }
+
+  ksMenu.querySelector('#ks-close-btn').addEventListener('click', () => toggleKsMenu(false));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyK' && !e.repeat) toggleKsMenu();
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement === gameCanvas && ksOpen) {
+      ksOpen = false;
+      ksMenu.style.display = 'none';
+    }
+  });
+
+  if (perf) {
+    const hint = document.createElement('div');
+    hint.style.color = '#AAAAAA';
+    hint.textContent = 'Keystrokes: [K]';
+    perf.appendChild(hint);
+  }
+
+  applyKsVisuals();
+})();
+</script>
+<script>
+(() => {
+  const gameCanvas = document.getElementById('game');
+  if (!gameCanvas) return;
+
+  // 1. Блокируем Ctrl+W, Ctrl+R, Ctrl+T, Ctrl+N во время игры (когда захвачен курсор или открыт F11)
+  window.addEventListener('keydown', (e) => {
+    const inGame = (document.pointerLockElement === gameCanvas) || !!document.fullscreenElement;
+    if (!inGame) return;
+
+    if (e.ctrlKey || e.metaKey) {
+      const blocked = new Set(Array.of('KeyW', 'KeyR', 'KeyT', 'KeyN', 'Tab'));
+      if (blocked.has(e.code)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }
+  }, true);
+
+  // 2. Системное окно подтверждения при попытке закрыть вкладку/браузер во время сессии
+  window.addEventListener('beforeunload', (e) => {
+    if (document.pointerLockElement === gameCanvas || !!document.fullscreenElement) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
