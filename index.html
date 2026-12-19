@@ -162,7 +162,7 @@
     <h1>MC 1.8.9 — Bridging Practice</h1>
     <p>WASD — движение | Пробел — прыжок | Ctrl / 2xW — спринт | <b>Z — присяд (Shift)</b></p>
     <p>ПКМ — ставить блок | ЛКМ — сломать | R — рестарт</p>
-            <p style="color:#55FFFF;margin-top:6px;"><b>Что нового (v2.7):</b> Базы-шары | Формат 16:9/4:3 [V] | FOV [↑/↓] | Мобильная версия</p>
+            <p style="color:#55FFFF;margin-top:6px;"><b>Что нового (v2.7):</b> Базы-шары | Формат 16:9/4:3 [V] | FOV [↑/↓] | Мобильная версия | Баг-фикс</p>
     <button class="btn-start">Кликни, чтобы начать</button>
   </div>
 
@@ -411,13 +411,14 @@
     }
   }
 window._buildHypixelIsland = buildHypixelIsland;
-  function buildArena() {
-    world.clear();
-    placedKeys.clear();
-    buildHypixelIsland(setBlock, 0, 0, 63, false);
-    buildHypixelIsland(setBlock, 0, -32, 63, true);
-    meshDirty = true;
-  }
+function buildArena() {
+  world.clear();
+  placedKeys.clear();
+  if (window._onArenaReset) window._onArenaReset();
+  buildHypixelIsland(setBlock, 0, 0, 63, false);
+  buildHypixelIsland(setBlock, 0, -32, 63, true);
+  meshDirty = true;
+}
 
   // --- Mesh Builder ---
   let meshDirty = true;
@@ -2630,6 +2631,12 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
   let mySlot = null;
   let joined = false;
   const builtIslands = new Set(Array.of(0)); // Остров 0 уже построен при старте
+window._onArenaReset = () => {
+  builtIslands.clear();
+  for (const rp of mp.remotePlayers.values()) {
+    if (typeof rp.slot === 'number') ensureIslandForSlot(rp.slot, true);
+  }
+};
 
   const netBadge = document.createElement('div');
   netBadge.style.cssText = 'color:#FFFF55;font-weight:bold;';
@@ -2651,35 +2658,30 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
   }
 
   // Строим или удаляем стартовый и финишный остров для слота (шаг 25 блоков по X)
-  function ensureIslandForSlot(slot, create = true) {
-    if (slot === 0) return;
-    if (create && builtIslands.has(slot)) return;
-    if (!create && !builtIslands.has(slot)) return;
-
+      function ensureIslandForSlot(slot, create = true) {
     const bx = slot * 25;
-    for (let x = bx - 2; x <= bx + 2; x++) {
-      for (let z = -2; z <= 2; z++) {
-        setWorldBlk(x, 63, z, create ? 1 : 0);
-        setWorldBlk(x, 62, z, create ? 2 : 0);
-        setWorldBlk(x, 61, z, create ? 5 : 0);
-      }
-      for (let z = -34; z <= -30; z++) {
-        setWorldBlk(x, 63, z, create ? 4 : 0);
-        setWorldBlk(x, 62, z, create ? 5 : 0);
-      }
-    }
+    const fDist = parseInt(localStorage.getItem('mc189_track_dist') || '28', 10);
 
     if (create) {
+      // Проверяем напрямую в мире, стоит ли уже верхний блок купола шара (y = 72, z = 3)
+      const balloonExists = mc.world.has(`${bx},72,3`);
+      if (balloonExists && builtIslands.has(slot)) return;
+
+      if (window._buildHypixelIsland) {
+        window._buildHypixelIsland(setWorldBlk, bx, 0, 63, false);
+        window._buildHypixelIsland(setWorldBlk, bx, -(4 + fDist), 63, true);
+      }
       builtIslands.add(slot);
+      mc.markDirty();
     } else {
+      if (slot === 0 || !builtIslands.has(slot)) return;
       builtIslands.delete(slot);
-      // Очищаем мост ушедшего игрока в пределах его барьера (±10 блоков)
       for (const k of Array.from(mc.world.keys())) {
         const px = parseInt(k.split(',')[0], 10);
         if (Math.abs(px - bx) <= 10) mc.world.delete(k);
       }
+      mc.markDirty();
     }
-    mc.markDirty();
   }
 
   function updateOnlineCounter() {
@@ -2793,9 +2795,9 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
             snk: !!data.snk,
             swg: !!data.swg,
             lastSeen: now
-          });
+                    });
+          ensureIslandForSlot(data.slot, true);
           if (isNew) {
-            ensureIslandForSlot(data.slot, true);
             updateOnlineCounter();
           }
         } else if (sub === 'hello') {
