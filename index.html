@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>MC 1.8.9 Bridging Practice v25</title>
+<title>MC 1.8.9 Bridging Practice v2.6</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
   html, body {
@@ -162,7 +162,7 @@
     <h1>MC 1.8.9 — Bridging Practice</h1>
     <p>WASD — движение | Пробел — прыжок | Ctrl / 2xW — спринт | <b>Z — присяд (Shift)</b></p>
     <p>ПКМ — ставить блок | ЛКМ — сломать | R — рестарт</p>
-        <p style="color:#55FFFF;margin-top:6px;"><b>Что нового (v25):</b> 3D-блок в руке [H] | Редактор прицела [G] | Keystrokes [K] | Трасса [M]</p>
+        <p style="color:#55FFFF;margin-top:6px;"><b>Что нового (v2.6):</b> Мультиплеер (соседние острова, 3D-Стив с анимациями)</p>
     <button class="btn-start">Кликни, чтобы начать</button>
   </div>
 
@@ -328,6 +328,7 @@
     }
     ctx.putImageData(img, 0, 0);
     const tex = gl.createTexture();
+window._worldTex = tex;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -437,6 +438,13 @@
   const STEP_HEIGHT = 0.6;
   const BASE_FOV = 100;
   const INITIAL_YAW = 0;
+  let islandBaseX = 0;
+  window._mp = {
+    getBaseX: () => islandBaseX,
+    setBaseX: (bx) => { islandBaseX = bx; },
+    onBlockChange: null,
+    remotePlayers: new Map()
+  };
   const INITIAL_PITCH = 0.35;
 
   // Exact Minecraft 1.8.9 mouse sensitivity curve (0.49 = 49% for 4:3 + FOV 100)
@@ -486,11 +494,19 @@
       for (const k of Array.from(placedKeys)) {
         world.delete(k);
         placedKeys.delete(k);
+            if (clearBlocks) {
+      for (const k of Array.from(placedKeys)) {
+        world.delete(k);
+        placedKeys.delete(k);
+      }
+      if (window._mp.onBlockChange) window._mp.onBlockChange('CLEAR', 0);
+      meshDirty = true;
+    }
       }
       meshDirty = true;
     }
-    player.x = 0.5; player.y = 64.0; player.z = 0.5;
-    player.prevX = 0.5; player.prevY = 64.0; player.prevZ = 0.5;
+        player.x = islandBaseX + 0.5; player.y = 64.0; player.z = 0.5;
+    player.prevX = islandBaseX + 0.5; player.prevY = 64.0; player.prevZ = 0.5;
     player.vx = 0; player.vy = 0; player.vz = 0;
     player.yaw = INITIAL_YAW;
     player.pitch = INITIAL_PITCH;
@@ -700,10 +716,12 @@
     const tx = hit.bx + hit.nx;
     const ty = hit.by + hit.ny;
     const tz = hit.bz + hit.nz;
+if (Math.abs(tx - islandBaseX) > 9) return false;
     if (getBlock(tx, ty, tz) !== 0) return false;
     if (aabbIntersectsBlock(player.x, player.y, player.z, tx, ty, tz)) return false;
 
     setBlock(tx, ty, tz, 3, true);
+    if (window._mp.onBlockChange) window._mp.onBlockChange(`${tx},${ty},${tz}`, 3);
     blocksPlacedCount++;
     ksComboEl.textContent = `${blocksPlacedCount} Blocks`;
 
@@ -722,6 +740,7 @@
     if (!hit) return;
     if (placedKeys.has(keyOf(hit.bx, hit.by, hit.bz))) {
       setBlock(hit.bx, hit.by, hit.bz, 0);
+    if (window._mp.onBlockChange) window._mp.onBlockChange(`${hit.bx},${hit.by},${hit.bz}`, 0);
     }
   }
 
@@ -1017,6 +1036,8 @@
     }
 
     moveEntity189(player.vx, player.vy, player.vz);
+    if (player.x < islandBaseX - 9.2) { player.x = islandBaseX - 9.2; player.vx = 0; }
+    if (player.x > islandBaseX + 10.2) { player.x = islandBaseX + 10.2; player.vx = 0; }
 
     const dispX = player.x - player.prevX;
     const dispZ = player.z - player.prevZ;
@@ -1187,7 +1208,145 @@
     gl.vertexAttribPointer(aTile, 1, gl.FLOAT, false, stride, 8 * 4);
 
     gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+        // Отрисовка удалённых игроков (попиксельный 3D-Стив 1.8.9 с анимациями)
+    if (window._mp && window._mp.remotePlayers.size > 0) {
+      if (!window._steveSkinTex) {
+        const sc = document.createElement('canvas');
+        sc.width = 64; sc.height = 64;
+        const sctx = sc.getContext('2d');
+        const fill = (x, y, w, h, col) => { sctx.fillStyle = col; sctx.fillRect(x, y, w, h); };
 
+        // 1. Голова (8x8x8 в UV 0..32, 0..16)
+        fill(0, 0, 32, 16, '#b6896c');   // Кожа
+        fill(8, 0, 8, 8, '#3b2516');     // Макушка волос
+        fill(0, 8, 32, 3, '#3b2516');    // Волосы по кругу
+        fill(8, 11, 1, 2, '#3b2516');    // Виски
+        fill(15, 11, 1, 2, '#3b2516');
+        fill(16, 8, 8, 8, '#3b2516');    // Затылок
+        // Глаза и рот/бородка Стива
+        fill(9, 12, 2, 1, '#ffffff'); fill(10, 12, 1, 1, '#493895'); // Левый глаз
+        fill(13, 12, 2, 1, '#ffffff'); fill(13, 12, 1, 1, '#493895'); // Правый глаз
+        fill(11, 13, 2, 1, '#9c6b50');   // Нос
+        fill(10, 14, 4, 2, '#6b3e26');   // Бородка
+        fill(11, 14, 2, 1, '#a97057');   // Рот
+
+        // 2. Торс (8x12x4 в UV 16..40, 16..32) — бирюзовая футболка
+        fill(16, 16, 24, 16, '#00a8a8');
+        fill(22, 20, 4, 2, '#b6896c');   // Вырез на груди
+
+        // 3. Руки (4x12x4 в UV 40..56, 16..32) — рукав + кожа
+        fill(40, 16, 16, 16, '#b6896c');
+        fill(40, 16, 16, 6, '#00a8a8');  // Бирюзовый рукав
+
+        // 4. Ноги (4x12x4 в UV 0..16, 16..32) — синие джинсы + ботинки
+        fill(0, 16, 16, 16, '#3c44aa');
+        fill(0, 30, 16, 2, '#4a4a4a');   // Серые ботинки
+
+        const st = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, st);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sc);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        window._steveSkinTex = st;
+      }
+
+      const pVerts = Array.of();
+      function pushBox(cx, cy, cz, px, py, pz, w, h, d, rx, ry, rz, uvMap) {
+        const x0 = px, x1 = px + w, y0 = py, y1 = py + h, z0 = pz, z1 = pz + d;
+        const corners = Array.of(
+          Array.of(x0,y1,z1), Array.of(x1,y1,z1), Array.of(x1,y1,z0), Array.of(x0,y1,z0),
+          Array.of(x0,y0,z0), Array.of(x1,y0,z0), Array.of(x1,y0,z1), Array.of(x0,y0,z1),
+          Array.of(x1,y0,z1), Array.of(x1,y0,z0), Array.of(x1,y1,z0), Array.of(x1,y1,z1),
+          Array.of(x0,y0,z0), Array.of(x0,y0,z1), Array.of(x0,y1,z1), Array.of(x0,y1,z0),
+          Array.of(x0,y0,z1), Array.of(x1,y0,z1), Array.of(x1,y1,z1), Array.of(x0,y1,z1),
+          Array.of(x1,y0,z0), Array.of(x0,y0,z0), Array.of(x0,y1,z0), Array.of(x1,y1,z0)
+        );
+        const norms = Array.of(Array.of(0,1,0), Array.of(0,-1,0), Array.of(1,0,0), Array.of(-1,0,0), Array.of(0,0,1), Array.of(0,0,-1));
+        const sx = Math.sin(rx), cxr = Math.cos(rx), sy = Math.sin(ry), cyr = Math.cos(ry);
+
+        function xform(v) {
+          let x = v[0], y = v[1], z = v[2];
+          let y1 = y * cxr - z * sx, z1 = y * sx + z * cxr;
+          let x2 = x * cyr + z1 * sy, z2 = -x * sy + z1 * cyr;
+          return Array.of(cx + x2, cy + y1, cz + z2);
+        }
+
+        const idx = Array.of(0, 1, 2, 0, 2, 3);
+        for (let f = 0; f < 6; f++) {
+          const [u0, v0, u1, v1] = uvMap[f];
+          const fuv = Array.of(Array.of(u0, v1), Array.of(u1, v1), Array.of(u1, v0), Array.of(u0, v0));
+          const n = norms[f];
+          for (const k of idx) {
+            const p = xform(corners[f * 4 + k]);
+            // Умножаем U на 6.0, так как шейдер делит vUv.x на 6.0 для атласа блоков
+            pVerts.push(p[0], p[1], p[2], n[0], n[1], n[2], fuv[k][0] * 6.0, fuv[k][1], 0);
+          }
+        }
+      }
+
+      const uvHead = Array.of(
+        Array.of(8/64,0, 16/64,8/64), Array.of(16/64,0, 24/64,8/64),
+        Array.of(16/64,8/64, 24/64,16/64), Array.of(0,8/64, 8/64,16/64),
+        Array.of(24/64,8/64, 32/64,16/64), Array.of(8/64,8/64, 16/64,16/64)
+      );
+      const uvBody = Array.of(
+        Array.of(20/64,16/64, 28/64,20/64), Array.of(28/64,16/64, 36/64,20/64),
+        Array.of(28/64,20/64, 32/64,32/64), Array.of(16/64,20/64, 20/64,32/64),
+        Array.of(32/64,20/64, 40/64,32/64), Array.of(20/64,20/64, 28/64,32/64)
+      );
+      const uvArm = Array.of(
+        Array.of(44/64,16/64, 48/64,20/64), Array.of(48/64,16/64, 52/64,20/64),
+        Array.of(48/64,20/64, 52/64,32/64), Array.of(40/64,20/64, 44/64,32/64),
+        Array.of(52/64,20/64, 56/64,32/64), Array.of(44/64,20/64, 48/64,32/64)
+      );
+      const uvLeg = Array.of(
+        Array.of(4/64,16/64, 8/64,20/64), Array.of(8/64,16/64, 12/64,20/64),
+        Array.of(8/64,20/64, 12/64,32/64), Array.of(0,20/64, 4/64,32/64),
+        Array.of(12/64,20/64, 16/64,32/64), Array.of(4/64,20/64, 8/64,32/64)
+      );
+
+      for (const rp of window._mp.remotePlayers.values()) {
+        if (typeof rp.rx !== 'number') { rp.rx = rp.x; rp.ry = rp.y; rp.rz = rp.z; rp.ryaw = rp.yaw || 0; rp.walk = 0; }
+        const dx = rp.x - rp.rx, dz = rp.z - rp.rz;
+        const speed = Math.hypot(dx, dz);
+        rp.rx += dx * Math.min(1, frameDt * 18);
+        rp.ry += (rp.y - rp.ry) * Math.min(1, frameDt * 18);
+        rp.rz += dz * Math.min(1, frameDt * 18);
+        rp.ryaw += ((rp.yaw || 0) - rp.ryaw) * Math.min(1, frameDt * 18);
+
+        if (speed > 0.004) rp.walk += frameDt * 14;
+        const limbSwing = Math.sin(rp.walk) * Math.min(0.85, speed * 14);
+        const sneakY = rp.snk ? -0.12 : 0;
+        const bodyPitch = rp.snk ? 0.42 : 0;
+        const swingArmX = rp.swg ? (-1.25 + Math.sin(now * 0.032) * 0.65) : (-limbSwing * 0.8);
+
+                // Голова (поворачивается по yaw и pitch)
+        pushBox(rp.rx, rp.ry + 1.44 + sneakY, rp.rz, -0.24, 0, -0.24, 0.48, 0.48, 0.48, (rp.pitch || 0), rp.ryaw, 0, uvHead);
+        // Торс (наклоняется вперёд при шифте)
+        pushBox(rp.rx, rp.ry + 1.44 + sneakY, rp.rz, -0.24, -0.72, -0.12, 0.48, 0.72, 0.24, bodyPitch, rp.ryaw, 0, uvBody);
+        // Правая рука (анимация клика при строительстве + ходьба)
+        pushBox(rp.rx, rp.ry + 1.44 + sneakY, rp.rz, 0.24, -0.72, -0.12, 0.24, 0.72, 0.24, swingArmX + bodyPitch * 0.5, rp.ryaw, 0, uvArm);
+        // Левая рука
+        pushBox(rp.rx, rp.ry + 1.44 + sneakY, rp.rz, -0.48, -0.72, -0.12, 0.24, 0.72, 0.24, limbSwing * 0.8 + bodyPitch * 0.5, rp.ryaw, 0, uvArm);
+        // Правая нога
+        pushBox(rp.rx, rp.ry + 0.72 + sneakY * 0.5, rp.rz, 0.0, -0.72, -0.12, 0.24, 0.72, 0.24, limbSwing, rp.ryaw, 0, uvLeg);
+        // Левая нога
+        pushBox(rp.rx, rp.ry + 0.72 + sneakY * 0.5, rp.rz, -0.24, -0.72, -0.12, 0.24, 0.72, 0.24, -limbSwing, rp.ryaw, 0, uvLeg);
+      }
+
+      if (pVerts.length > 0) {
+        gl.bindTexture(gl.TEXTURE_2D, window._steveSkinTex);
+        gl.bindBuffer(gl.ARRAY_BUFFER, lineVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pVerts), gl.DYNAMIC_DRAW);
+        gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, stride, 0);
+        gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, stride, 3 * 4);
+        gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, stride, 6 * 4);
+        gl.vertexAttribPointer(aTile, 1, gl.FLOAT, false, stride, 8 * 4);
+        gl.drawArrays(gl.TRIANGLES, 0, pVerts.length / 9);
+        // Возвращаем текстуру атласа блоков обратно для следующего кадра
+        gl.bindTexture(gl.TEXTURE_2D, window._worldTex);
+      }
+    }
     const hit = raycast(4.5);
     if (hit) {
       const eps = 0.002;
@@ -2337,6 +2496,430 @@
   });
 })();
 </script>
+<script>
+(() => {
+  const mp = window._mp;
+  const mc = window._mc;
+  const perf = document.getElementById('perf');
+  const msgEl = document.getElementById('msg');
+  if (!mp || !mc) return;
 
+  const ROOM = 'mc189_bridge_arena_v26_ru';
+  const myId = 'p_' + Math.random().toString(36).slice(2, 8);
+  const SLOTS = Array.of(0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5);
+
+  let client = null;
+  let mySlot = null;
+  let joined = false;
+  const builtIslands = new Set(Array.of(0)); // Остров 0 уже построен при старте
+
+  const netBadge = document.createElement('div');
+  netBadge.style.cssText = 'color:#FFFF55;font-weight:bold;';
+  netBadge.textContent = 'Online: подключение...';
+  if (perf) perf.appendChild(netBadge);
+
+  function showNetMsg(txt, col = '#55FFFF') {
+    if (!msgEl) return;
+    msgEl.textContent = txt;
+    msgEl.style.color = col;
+    msgEl.style.opacity = '1';
+    setTimeout(() => { msgEl.style.opacity = '0'; }, 1800);
+  }
+
+  function setWorldBlk(x, y, z, id) {
+    const k = `${x},${y},${z}`;
+    if (id === 0) mc.world.delete(k);
+    else mc.world.set(k, id);
+  }
+
+  // Строим или удаляем стартовый и финишный остров для слота (шаг 25 блоков по X)
+  function ensureIslandForSlot(slot, create = true) {
+    if (slot === 0) return;
+    if (create && builtIslands.has(slot)) return;
+    if (!create && !builtIslands.has(slot)) return;
+
+    const bx = slot * 25;
+    for (let x = bx - 2; x <= bx + 2; x++) {
+      for (let z = -2; z <= 2; z++) {
+        setWorldBlk(x, 63, z, create ? 1 : 0);
+        setWorldBlk(x, 62, z, create ? 2 : 0);
+        setWorldBlk(x, 61, z, create ? 5 : 0);
+      }
+      for (let z = -34; z <= -30; z++) {
+        setWorldBlk(x, 63, z, create ? 4 : 0);
+        setWorldBlk(x, 62, z, create ? 5 : 0);
+      }
+    }
+
+    if (create) {
+      builtIslands.add(slot);
+    } else {
+      builtIslands.delete(slot);
+      // Очищаем мост ушедшего игрока в пределах его барьера (±10 блоков)
+      for (const k of Array.from(mc.world.keys())) {
+        const px = parseInt(k.split(',')[0], 10);
+        if (Math.abs(px - bx) <= 10) mc.world.delete(k);
+      }
+    }
+    mc.markDirty();
+  }
+
+  function updateOnlineCounter() {
+    const total = (joined ? 1 : 0) + mp.remotePlayers.size;
+    const slotLabel = (mySlot !== null) ? ` | Остров #${mySlot}` : '';
+    netBadge.style.color = joined ? '#55FF55' : '#FF5555';
+    netBadge.textContent = joined ? `Online: ${total}${slotLabel}` : 'Online: оффлайн';
+  }
+
+  function publish(subtopic, payloadObj) {
+    if (!client || !client.connected) return;
+    client.publish(`${ROOM}/${subtopic}`, JSON.stringify(payloadObj), { qos: 0 });
+  }
+
+  function claimFreeSlot() {
+    if (joined) return;
+    const usedSlots = new Set();
+    for (const rp of mp.remotePlayers.values()) {
+      usedSlots.add(rp.slot);
+    }
+    let chosen = 0;
+    for (const s of SLOTS) {
+      if (!usedSlots.has(s)) {
+        chosen = s;
+        break;
+      }
+    }
+    mySlot = chosen;
+    joined = true;
+    const baseX = mySlot * 25;
+    mp.setBaseX(baseX);
+    ensureIslandForSlot(mySlot, true);
+
+    // Переносим игрока на его выделенный остров
+    mc.player.x = baseX + 0.5;
+    mc.player.y = 64.0;
+    mc.player.z = 0.5;
+    mc.player.prevX = baseX + 0.5;
+    mc.player.prevY = 64.0;
+    mc.player.prevZ = 0.5;
+    mc.player.vx = 0; mc.player.vy = 0; mc.player.vz = 0;
+
+    updateOnlineCounter();
+    publish('hello', { id: myId, slot: mySlot });
+    if (mySlot !== 0) {
+      showNetMsg(`ТВОЙ ОСТРОВ #${mySlot} (X = ${baseX})`, '#55FF55');
+    }
+  }
+      // Синхронизация всего моста целиком (с контрольным повтором при очистке)
+  let syncRepeats = 0;
+    mp.onBlockChange = () => { syncRepeats = (mc.placedKeys.size === 0) ? 3 : 1; };
+  setInterval(() => {
+    if (joined && syncRepeats > 0 && client && client.connected) {
+      syncRepeats--;
+      const keysArr = Array.from(mc.placedKeys);
+      client.publish(`${ROOM}/bridge`, JSON.stringify({ id: myId, slot: mySlot, keys: keysArr }), { qos: keysArr.length === 0 ? 1 : 0 });
+    }
+  }, 150);
+
+  // Загружаем MQTT-клиент и запускаем сеть
+  const sdk = document.createElement('script');
+        sdk.src = 'https://' + Array.of('cdn.jsdelivr.net', 'npm', 'mqtt', 'dist', 'mqtt.min.js').join('/');
+  sdk.onload = () => {
+    try {
+      client = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+        clientId: myId,
+        clean: true,
+        connectTimeout: 5000,
+        reconnectPeriod: 3000
+      });
+
+      client.on('connect', () => {
+        client.subscribe(`${ROOM}/#`, { qos: 0 }, () => {
+          // Ждём 700 мс, чтобы увидеть занятые острова других игроков, затем занимаем свободный
+          setTimeout(claimFreeSlot, 700);
+        });
+      });
+
+      client.on('message', (topic, message) => {
+        let data = null;
+        try { data = JSON.parse(message.toString()); } catch (e) { return; }
+        if (!data || data.id === myId) return;
+
+        const sub = topic.slice(ROOM.length + 1);
+        const now = performance.now();
+
+        if (sub === 'pos') {
+          if (data.cnt === 0) {
+            const bx = data.slot * 25;
+            for (const k of Array.from(mc.world.keys())) {
+              const [px, py, pz] = k.split(',').map(Number);
+              const isBase = (px >= bx - 2 && px <= bx + 2 && ((pz >= -2 && pz <= 2 && py <= 63) || (pz >= -34 && pz <= -30 && py <= 63)));
+              if (Math.abs(px - bx) <= 10 && !isBase) mc.world.delete(k);
+            }
+            mc.markDirty();
+          }
+
+          const isNew = !mp.remotePlayers.has(data.id);
+                    const prev = mp.remotePlayers.get(data.id) || {};
+          mp.remotePlayers.set(data.id, {
+            ...prev,
+            id: data.id,
+            slot: data.slot,
+            x: data.x,
+            y: data.y,
+            z: data.z,
+            yaw: data.yaw || 0,
+            pitch: data.pitch || 0,
+            snk: !!data.snk,
+            swg: !!data.swg,
+            lastSeen: now
+          });
+          if (isNew) {
+            ensureIslandForSlot(data.slot, true);
+            updateOnlineCounter();
+          }
+        } else if (sub === 'hello') {
+          ensureIslandForSlot(data.slot, true);
+          // Отправляем новому игроку свой текущий мост, чтобы он сразу его увидел
+          if (joined && mc.placedKeys.size > 0) {
+            publish('sync', { id: myId, slot: mySlot, keys: Array.from(mc.placedKeys) });
+          }
+        } else if (sub === 'sync') {
+          ensureIslandForSlot(data.slot, true);
+          if (Array.isArray(data.keys)) {
+            for (const k of data.keys) mc.world.set(k, 3);
+            mc.markDirty();
+          }
+                        } else if (sub === 'bridge') {
+          const bx = data.slot * 25;
+          for (const k of Array.from(mc.world.keys())) {
+            const [px, py, pz] = k.split(',').map(Number);
+            const isBase = (px >= bx - 2 && px <= bx + 2 && ((pz >= -2 && pz <= 2 && py <= 63) || (pz >= -34 && pz <= -30 && py <= 63)));
+            if (Math.abs(px - bx) <= 10 && !isBase) mc.world.delete(k);
+          }
+          if (Array.isArray(data.keys)) {
+            for (const k of data.keys) mc.world.set(k, 3);
+          }
+          mc.markDirty();
+        } else if (sub === 'bye') {
+          const left = mp.remotePlayers.get(data.id);
+          if (left) {
+            mp.remotePlayers.delete(data.id);
+            ensureIslandForSlot(left.slot, false);
+            updateOnlineCounter();
+          }
+        }
+      });
+
+      client.on('offline', () => {
+        netBadge.style.color = '#FF5555';
+        netBadge.textContent = 'Online: переподключение...';
+      });
+    } catch (err) {
+      netBadge.style.color = '#FF5555';
+      netBadge.textContent = 'Online: ошибка сети';
+    }
+  };
+  sdk.onerror = () => {
+    netBadge.style.color = '#FF5555';
+    netBadge.textContent = 'Online: нет связи';
+  };
+  document.head.appendChild(sdk);
+
+    let lastSwingTs = 0;
+  window.addEventListener('mousedown', (e) => {
+    if (e.button === 0 || e.button === 2) lastSwingTs = performance.now();
+  });
+
+  // Отправка координат и анимаций 20 раз в секунду
+  setInterval(() => {
+    if (!joined || !client || !client.connected) return;
+    publish('pos', {
+      id: myId,
+      slot: mySlot,
+      x: Number(mc.player.x.toFixed(3)),
+      y: Number(mc.player.y.toFixed(3)),
+      z: Number(mc.player.z.toFixed(3)),
+      yaw: Number(mc.player.yaw.toFixed(3)),
+      pitch: Number(mc.player.pitch.toFixed(3)),
+            snk: mc.player.sneaking ? 1 : 0,
+      swg: (performance.now() - lastSwingTs < 220) ? 1 : 0,
+      cnt: mc.placedKeys.size
+    });
+  }, 50);
+
+  // Очистка игроков, закрывших вкладку без сигнала (таймаут 3.5 сек)
+  setInterval(() => {
+    const now = performance.now();
+    let changed = false;
+    for (const [id, rp] of Array.from(mp.remotePlayers.entries())) {
+            if (now - rp.lastSeen > 25000) {
+        mp.remotePlayers.delete(id);
+        ensureIslandForSlot(rp.slot, false);
+        changed = true;
+      }
+    }
+    if (changed) updateOnlineCounter();
+  }, 1000);
+
+  window.addEventListener('beforeunload', () => {
+    if (joined) publish('bye', { id: myId });
+  });
+})();
+</script>
+<script>
+(() => {
+  const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  if (!isTouch) return;
+
+  const mc = window._mc;
+  const viewport = document.getElementById('viewport');
+  const gameCanvas = document.getElementById('game');
+  const overlay = document.getElementById('overlay');
+  const ksRoot = document.getElementById('keystrokes');
+  const perf = document.getElementById('perf');
+  const hotbar = document.getElementById('hotbar');
+  if (!mc || !viewport || !gameCanvas) return;
+
+  // 1. Адаптация визуала под экран телефона
+  const mobileStyle = document.createElement('style');
+  mobileStyle.textContent = `
+    html, body { touch-action: none; overscroll-behavior: none; }
+    #perf { font-size: 11px !important; top: 6px !important; right: 8px !important; line-height: 1.25 !important; }
+    #hotbar { transform: translateX(-50%) scale(0.78) !important; transform-origin: bottom center !important; bottom: 8px !important; }
+    #overlay h1 { font-size: 20px !important; }
+    #overlay p { font-size: 12px !important; padding: 0 12px !important; }
+  `;
+  document.head.appendChild(mobileStyle);
+
+  if (ksRoot) ksRoot.style.display = 'none';
+
+  // Прячем лишние десктопные подсказки [H], [G], [M], [K], [P] на телефоне
+  if (perf) {
+    Array.from(perf.children).forEach(el => {
+      if (el.textContent && el.textContent.includes('[')) el.style.display = 'none';
+    });
+  }
+
+  // На телефоне requestPointerLock не нужен — убираем оверлей паузы при тапе
+  if (overlay) {
+    overlay.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      overlay.style.display = 'none';
+    }, { passive: false });
+    overlay.addEventListener('click', () => {
+      overlay.style.display = 'none';
+    });
+  }
+
+  // 2. Сенсорные кнопки для проверки на телефоне
+  const touchHud = document.createElement('div');
+  touchHud.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:15;user-select:none;';
+  touchHud.innerHTML = `
+    <div id="mob-pad" style="position:absolute;bottom:24px;left:22px;width:116px;height:116px;pointer-events:auto;">
+      <div data-key="KeyW" style="position:absolute;top:0;left:38px;width:40px;height:40px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;">▲</div>
+      <div data-key="KeyS" style="position:absolute;bottom:0;left:38px;width:40px;height:40px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;">▼</div>
+      <div data-key="KeyA" style="position:absolute;top:38px;left:0;width:40px;height:40px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;">◄</div>
+      <div data-key="KeyD" style="position:absolute;top:38px;right:0;width:40px;height:40px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;">►</div>
+    </div>
+    <div style="position:absolute;bottom:24px;right:20px;display:flex;flex-direction:column;gap:8px;pointer-events:auto;">
+      <div style="display:flex;gap:8px;">
+        <div id="mob-place" style="width:54px;height:44px;background:rgba(85,170,255,0.32);border:1px solid rgba(150,210,255,0.5);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:bold;">БЛОК</div>
+        <div id="mob-jump" style="width:54px;height:44px;background:rgba(255,255,255,0.20);border:1px solid rgba(255,255,255,0.4);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:bold;">ПРЫЖ</div>
+      </div>
+      <div id="mob-sneak" style="width:116px;height:36px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.35);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:bold;">ШИФТ</div>
+    </div>
+  `;
+  viewport.appendChild(touchHud);
+
+  function sendKey(code, down) {
+    window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+  }
+
+  touchHud.querySelectorAll('[data-key]').forEach(btn => {
+    const code = btn.dataset.key;
+    btn.addEventListener('touchstart', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      btn.style.background = 'rgba(255,255,255,0.45)';
+      sendKey(code, true);
+    }, { passive: false });
+    const endFn = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      btn.style.background = 'rgba(255,255,255,0.18)';
+      sendKey(code, false);
+    };
+    btn.addEventListener('touchend', endFn, { passive: false });
+    btn.addEventListener('touchcancel', endFn, { passive: false });
+  });
+
+  const jumpBtn = touchHud.querySelector('#mob-jump');
+  jumpBtn.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); sendKey('Space', true); }, { passive: false });
+  jumpBtn.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); sendKey('Space', false); }, { passive: false });
+
+  let sneakOn = false;
+  const sneakBtn = touchHud.querySelector('#mob-sneak');
+  sneakBtn.addEventListener('touchstart', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    sneakOn = !sneakOn;
+    sneakBtn.style.background = sneakOn ? 'rgba(85,255,85,0.38)' : 'rgba(255,255,255,0.16)';
+    sendKey('KeyZ', sneakOn);
+  }, { passive: false });
+
+  const placeBtn = touchHud.querySelector('#mob-place');
+  placeBtn.addEventListener('touchstart', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    window.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
+  }, { passive: false });
+  placeBtn.addEventListener('touchend', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 2, bubbles: true }));
+  }, { passive: false });
+
+  // 3. Поворот камеры свайпом пальца по экрану
+  let lookTouchId = null;
+  let lastTouchX = 0;
+  let lastTouchY = 0;
+  const limitPitch = (89.9 * Math.PI) / 180;
+
+  gameCanvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (overlay && overlay.style.display !== 'none') overlay.style.display = 'none';
+    if (lookTouchId === null && e.changedTouches.length > 0) {
+      const t = e.changedTouches[0];
+      lookTouchId = t.identifier;
+      lastTouchX = t.clientX;
+      lastTouchY = t.clientY;
+    }
+  }, { passive: false });
+
+  gameCanvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === lookTouchId) {
+        const dx = t.clientX - lastTouchX;
+        const dy = t.clientY - lastTouchY;
+        lastTouchX = t.clientX;
+        lastTouchY = t.clientY;
+
+        mc.player.yaw -= dx * 0.0055;
+        mc.player.pitch -= dy * 0.0055;
+        if (mc.player.pitch > limitPitch) mc.player.pitch = limitPitch;
+        if (mc.player.pitch < -limitPitch) mc.player.pitch = -limitPitch;
+      }
+    }
+  }, { passive: false });
+
+  const resetLookTouch = (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === lookTouchId) {
+        lookTouchId = null;
+      }
+    }
+  };
+  gameCanvas.addEventListener('touchend', resetLookTouch, { passive: false });
+  gameCanvas.addEventListener('touchcancel', resetLookTouch, { passive: false });
+})();
+</script>
 </body>
 </html>
