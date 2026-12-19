@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>MC 1.8.9 Bridging Practice v2.6</title>
+<title>MC 1.8.9 Bridging Practice v2.7</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
   html, body {
@@ -162,7 +162,7 @@
     <h1>MC 1.8.9 — Bridging Practice</h1>
     <p>WASD — движение | Пробел — прыжок | Ctrl / 2xW — спринт | <b>Z — присяд (Shift)</b></p>
     <p>ПКМ — ставить блок | ЛКМ — сломать | R — рестарт</p>
-        <p style="color:#55FFFF;margin-top:6px;"><b>Что нового (v2.6):</b> Мультиплеер (соседние острова, 3D-Стив с анимациями)</p>
+            <p style="color:#55FFFF;margin-top:6px;"><b>Что нового (v2.7):</b> Базы-шары | Формат 16:9/4:3 [V] | FOV [↑/↓] | Мобильная версия</p>
     <button class="btn-start">Кликни, чтобы начать</button>
   </div>
 
@@ -259,7 +259,7 @@
     varying float vTile;
     varying float vLight;
     void main() {
-      float tiles = 6.0;
+      float tiles = 10.0;
       vec2 uv = vec2((vTile + vUv.x) / tiles, vUv.y);
       vec4 col = texture2D(uTex, uv);
       gl_FragColor = vec4(col.rgb * vLight, col.a);
@@ -279,11 +279,11 @@
   gl.useProgram(prog);
 
   // --- Procedural 16x16 Pixel Atlas (6 tiles) ---
-  function createAtlas() {
+   function createAtlas() {
     const c = document.createElement('canvas');
-    c.width = 96; c.height = 16;
+    c.width = 160; c.height = 16;
     const ctx = c.getContext('2d');
-    const img = ctx.createImageData(96, 16);
+    const img = ctx.createImageData(160, 16);
     const d = img.data;
 
     function hash(x, y, s) {
@@ -291,32 +291,40 @@
       return n - Math.floor(n);
     }
 
-    for (let t = 0; t < 6; t++) {
+    for (let t = 0; t < 10; t++) {
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
           const px = t * 16 + x;
-          const idx = (y * 96 + px) * 4;
+          const idx = (y * 160 + px) * 4;
           const rNoise = (hash(x, y, t) - 0.5) * 20;
           let r = 128, g = 128, b = 128;
 
-          if (t === 0) {
-            r = 218 + rNoise * 0.5; g = 207 + rNoise * 0.5; b = 162 + rNoise * 0.5;
-          } else if (t === 1) {
-            r = 212 + rNoise * 0.6; g = 200 + rNoise * 0.6; b = 154 + rNoise * 0.6;
-          } else if (t === 2) {
-            r = 198 + rNoise * 0.6; g = 185 + rNoise * 0.6; b = 140 + rNoise * 0.6;
-          } else if (t === 3) {
+          if (t === 0) { r = 218 + rNoise * 0.5; g = 207 + rNoise * 0.5; b = 162 + rNoise * 0.5; }
+          else if (t === 1) { r = 212 + rNoise * 0.6; g = 200 + rNoise * 0.6; b = 154 + rNoise * 0.6; }
+          else if (t === 2) { r = 198 + rNoise * 0.6; g = 185 + rNoise * 0.6; b = 140 + rNoise * 0.6; }
+          else if (t === 3) {
             const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -14 : 0;
-            r = 36 + rNoise * 0.4 + border;
-            g = 52 + rNoise * 0.4 + border;
-            b = 198 + rNoise * 0.5 + border;
+            r = 36 + rNoise * 0.4 + border; g = 52 + rNoise * 0.4 + border; b = 198 + rNoise * 0.5 + border;
           } else if (t === 4) {
             const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -25 : 0;
-            r = 248 + rNoise * 0.5 + border;
-            g = 205 + rNoise * 0.5 + border;
-            b = 45 + rNoise * 0.5 + border;
-          } else if (t === 5) {
-            r = 125 + rNoise; g = 125 + rNoise; b = 128 + rNoise;
+            r = 248 + rNoise * 0.5 + border; g = 205 + rNoise * 0.5 + border; b = 45 + rNoise * 0.5 + border;
+          } else if (t === 5) { r = 125 + rNoise; g = 125 + rNoise; b = 128 + rNoise; }
+          else if (t === 6) {
+            // Тёмные дубовые доски (края палубы Hypixel)
+            const plank = (y % 4 === 0) ? -22 : 0;
+            r = 104 + rNoise * 0.4 + plank; g = 72 + rNoise * 0.4 + plank; b = 40 + rNoise * 0.4 + plank;
+          } else if (t === 7) {
+            // Светлые берёзовые доски (центр палубы Hypixel)
+            const plank = (y % 4 === 0) ? -18 : 0;
+            r = 196 + rNoise * 0.4 + plank; g = 178 + rNoise * 0.4 + plank; b = 122 + rNoise * 0.4 + plank;
+          } else if (t === 8) {
+            // Белая шерсть (купол воздушного шара)
+            const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -10 : 0;
+            r = 236 + rNoise * 0.35 + border; g = 238 + rNoise * 0.35 + border; b = 242 + rNoise * 0.35 + border;
+          } else if (t === 9) {
+            // Каменные кирпичи (колонны арки)
+            const mortar = (y % 4 === 0 || ((x + (Math.floor(y / 4) * 4)) % 8 === 0)) ? -30 : 0;
+            r = 118 + rNoise * 0.7 + mortar; g = 120 + rNoise * 0.7 + mortar; b = 124 + rNoise * 0.7 + mortar;
           }
 
           d[idx] = Math.max(0, Math.min(255, r));
@@ -328,7 +336,7 @@
     }
     ctx.putImageData(img, 0, 0);
     const tex = gl.createTexture();
-window._worldTex = tex;
+    window._worldTex = tex;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -355,22 +363,59 @@ window._worldTex = tex;
     meshDirty = true;
   }
 
+        function buildHypixelIsland(writeFn, cx, cz, baseY, isFinish) {
+    const dir = isFinish ? -1 : 1;
+    // 1. Палуба из тёмных дубовых (6) и светлых берёзовых (7) досок
+    for (let dx = -3; dx <= 3; dx++) {
+      for (let step = -2; step <= 4; step++) {
+        const dz = step * dir;
+        if (Math.abs(dx) === 3 && step === -2) continue;
+        const isLightCenter = (Math.abs(dx) <= 1 && step <= 2) || (Math.abs(dx) === 2 && step >= 0 && step <= 2);
+        const topId = isFinish ? 4 : (isLightCenter ? 7 : 6);
+        writeFn(cx + dx, baseY, cz + dz, topId);
+        writeFn(cx + dx, baseY - 1, cz + dz, 6);
+      }
+    }
+
+    // 2. Каменные кирпичные опоры и поперечные балки из тёмного дуба
+    const bCenterZ = cz + 3 * dir;
+    const pillars = Array.of(Array.of(-2, -1), Array.of(2, -1), Array.of(-2, 1), Array.of(2, 1));
+    for (const p of pillars) {
+      for (let h = 1; h <= 5; h++) writeFn(cx + p[0], baseY + h, bCenterZ + p[1], 9);
+    }
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let h = 1; h <= 4; h++) writeFn(cx + dx, baseY + h, bCenterZ + 1 * dir, 9);
+      writeFn(cx + dx, baseY + 5, bCenterZ - 1 * dir, 6); // Деревянная перемычка над входом
+    }
+
+    // 3. Каплевидный купол воздушного шара (высота 11 блоков, сужение у основания)
+    const layers = Array.of(
+      { dy: 0, r: 2 }, { dy: 1, r: 3 }, { dy: 2, r: 3 }, { dy: 3, r: 4 },
+      { dy: 4, r: 4 }, { dy: 5, r: 5 }, { dy: 6, r: 5 }, { dy: 7, r: 4 },
+      { dy: 8, r: 4 }, { dy: 9, r: 3 }, { dy: 10, r: 2 }
+    );
+    for (const L of layers) {
+      const y = baseY + 6 + L.dy;
+      const r = L.r;
+      for (let dx = -r; dx <= r; dx++) {
+        for (let dz = -r; dz <= r; dz++) {
+          const d2 = dx * dx + dz * dz;
+          const maxD2 = r * r + 1;
+          const minD2 = (r - 1.4) * (r - 1.4);
+          if (d2 <= maxD2 && (L.dy === 0 || L.dy === 10 || d2 >= minD2)) {
+            const isStripe = (L.dy === 5 || L.dy === 6);
+            writeFn(cx + dx, y, bCenterZ + dz, isStripe ? 3 : 8);
+          }
+        }
+      }
+    }
+  }
+window._buildHypixelIsland = buildHypixelIsland;
   function buildArena() {
     world.clear();
     placedKeys.clear();
-    for (let x = -2; x <= 2; x++) {
-      for (let z = -2; z <= 2; z++) {
-        setBlock(x, 63, z, 1);
-        setBlock(x, 62, z, 2);
-        setBlock(x, 61, z, 5);
-      }
-    }
-    for (let x = -2; x <= 2; x++) {
-      for (let z = -34; z <= -30; z++) {
-        setBlock(x, 63, z, 4);
-        setBlock(x, 62, z, 5);
-      }
-    }
+    buildHypixelIsland(setBlock, 0, 0, 63, false);
+    buildHypixelIsland(setBlock, 0, -32, 63, true);
     meshDirty = true;
   }
 
@@ -383,14 +428,16 @@ window._worldTex = tex;
   const aUv = gl.getAttribLocation(prog, 'aUv');
   const aTile = gl.getAttribLocation(prog, 'aTile');
 
-  const FACES = [
-    { dir: [0, 1, 0], corners: [[0,1,1],[1,1,1],[1,1,0],[0,1,0]], tileFn: id => id === 1 ? 0 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) },
-    { dir: [0,-1, 0], corners: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]], tileFn: id => id === 1 ? 2 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) },
-    { dir: [1, 0, 0], corners: [[1,0,1],[1,0,0],[1,1,0],[1,1,1]], tileFn: id => id === 1 ? 1 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) },
-    { dir: [-1,0, 0], corners: [[0,0,0],[0,0,1],[0,1,1],[0,1,0]], tileFn: id => id === 1 ? 1 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) },
-    { dir: [0, 0, 1], corners: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]], tileFn: id => id === 1 ? 1 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) },
-    { dir: [0, 0,-1], corners: [[1,0,0],[0,0,0],[0,1,0],[1,1,0]], tileFn: id => id === 1 ? 1 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 2 ? 2 : 5))) }
-  ];
+    const getTileForId = id => (id === 1 ? 0 : (id === 2 ? 2 : (id === 3 ? 3 : (id === 4 ? 4 : (id === 5 ? 5 : id)))));
+  const FACES = Array.of(
+    { dir: Array.of(0, 1, 0), corners: Array.of(Array.of(0,1,1),Array.of(1,1,1),Array.of(1,1,0),Array.of(0,1,0)), tileFn: getTileForId },
+    { dir: Array.of(0,-1, 0), corners: Array.of(Array.of(0,0,0),Array.of(1,0,0),Array.of(1,0,1),Array.of(0,0,1)), tileFn: id => id === 1 ? 2 : getTileForId(id) },
+    { dir: Array.of(1, 0, 0), corners: Array.of(Array.of(1,0,1),Array.of(1,0,0),Array.of(1,1,0),Array.of(1,1,1)), tileFn: id => id === 1 ? 1 : getTileForId(id) },
+    { dir: Array.of(-1,0, 0), corners: Array.of(Array.of(0,0,0),Array.of(0,0,1),Array.of(0,1,1),Array.of(0,1,0)), tileFn: id => id === 1 ? 1 : getTileForId(id) },
+    { dir: Array.of(0, 0, 1), corners: Array.of(Array.of(0,0,1),Array.of(1,0,1),Array.of(1,1,1),Array.of(0,1,1)), tileFn: id => id === 1 ? 1 : getTileForId(id) },
+    { dir: Array.of(0, 0,-1), corners: Array.of(Array.of(1,0,0),Array.of(0,0,0),Array.of(0,1,0),Array.of(1,1,0)), tileFn: id => id === 1 ? 1 : getTileForId(id) }
+  );
+
   const UVS = [[0,1],[1,1],[1,0],[0,0]];
   const IDX = [0,1,2, 0,2,3];
 
@@ -436,7 +483,20 @@ window._worldTex = tex;
   const EYE_STAND = 1.62;
   const EYE_SNEAK = 1.54;
   const STEP_HEIGHT = 0.6;
-  const BASE_FOV = 100;
+  let BASE_FOV = parseInt(localStorage.getItem('mc189_fov') || '100', 10);
+window._setFov = (v) => {
+  BASE_FOV = Math.max(60, Math.min(120, v));
+  localStorage.setItem('mc189_fov', String(BASE_FOV));
+  return BASE_FOV;
+};
+window._getFov = () => BASE_FOV;
+let isStretched43 = (localStorage.getItem('mc189_aspect') || '4:3') === '4:3';
+window._getAspect = (w, h) => isStretched43 ? (4 / 3) : (w / h);
+window._toggleAspect = () => {
+  isStretched43 = !isStretched43;
+  localStorage.setItem('mc189_aspect', isStretched43 ? '4:3' : '16:9');
+  return isStretched43 ? '4:3' : '16:9';
+};
   const INITIAL_YAW = 0;
   let islandBaseX = 0;
   window._mp = {
@@ -505,8 +565,8 @@ window._worldTex = tex;
       }
       meshDirty = true;
     }
-        player.x = islandBaseX + 0.5; player.y = 64.0; player.z = 0.5;
-    player.prevX = islandBaseX + 0.5; player.prevY = 64.0; player.prevZ = 0.5;
+        player.x = islandBaseX + 0.5; player.y = 64.0; player.z = 2.5;
+ player.prevX = islandBaseX + 0.5; player.prevY = 64.0; player.prevZ = 2.5;
     player.vx = 0; player.vy = 0; player.vz = 0;
     player.yaw = INITIAL_YAW;
     player.pitch = INITIAL_PITCH;
@@ -611,8 +671,9 @@ window._worldTex = tex;
     player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
   });
 
-  window.addEventListener('mousedown', (e) => {
-    if (document.pointerLockElement !== canvas) return;
+   window.addEventListener('mousedown', (e) => {
+    const isTouchDev = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (document.pointerLockElement !== canvas && (!isTouchDev || overlay.style.display !== 'none')) return;
     const now = performance.now();
     if (e.button === 2) {
       rmbHeld = true;
@@ -718,6 +779,7 @@ window._worldTex = tex;
     const tz = hit.bz + hit.nz;
 if (Math.abs(tx - islandBaseX) > 9) return false;
     if (getBlock(tx, ty, tz) !== 0) return false;
+if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
     if (aabbIntersectsBlock(player.x, player.y, player.z, tx, ty, tz)) return false;
 
     setBlock(tx, ty, tz, 3, true);
@@ -763,6 +825,11 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
         }
       }
     }
+ // Коллизия кровати на стартовой палубе (высота 0.5625 как в 1.8.9)
+ const bedBox = Array.of(islandBaseX + 0.05, 64.0, 0.0, islandBaseX + 0.95, 64.5625, 1.95);
+ if (bedBox[3] > bb[0] && bedBox[0] < bb[3] && bedBox[4] > bb[1] && bedBox[1] < bb[4] && bedBox[5] > bb[2] && bedBox[2] < bb[5]) {
+   boxes.push(bedBox);
+ }
     return boxes;
   }
 
@@ -787,6 +854,10 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
         }
       }
     }
+ const bedBox = Array.of(islandBaseX + 0.05, 64.0, 0.0, islandBaseX + 0.95, 64.5625, 1.95);
+ if (bedBox[3] > bb[0] && bedBox[0] < bb[3] && bedBox[4] > bb[1] && bedBox[1] < bb[4] && bedBox[5] > bb[2] && bedBox[2] < bb[5]) {
+   return true;
+ }
     return false;
   }
 
@@ -1189,7 +1260,7 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
     gl.clearColor(0.53, 0.81, 0.98, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    const stretchedAspect = 4 / 3;
+    const stretchedAspect = window._getAspect(w, h);
     const proj = perspective(dynamicFov * Math.PI / 180, stretchedAspect, 0.05, 250.0);
     const view = viewMatrixWithBobbing(ix, iy + player.eyeHeight, iz, player.yaw, player.pitch, alpha);
 
@@ -1279,7 +1350,7 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
           for (const k of idx) {
             const p = xform(corners[f * 4 + k]);
             // Умножаем U на 6.0, так как шейдер делит vUv.x на 6.0 для атласа блоков
-            pVerts.push(p[0], p[1], p[2], n[0], n[1], n[2], fuv[k][0] * 6.0, fuv[k][1], 0);
+            pVerts.push(p[0], p[1], p[2], n[0], n[1], n[2], fuv[k][0] * 10.0, fuv[k][1], 0);
           }
         }
       }
@@ -1317,7 +1388,7 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
         if (speed > 0.004) rp.walk += frameDt * 14;
         const limbSwing = Math.sin(rp.walk) * Math.min(0.85, speed * 14);
         const sneakY = rp.snk ? -0.12 : 0;
-        const bodyPitch = rp.snk ? 0.42 : 0;
+        const bodyPitch = rp.snk ? -0.42 : 0;
         const swingArmX = rp.swg ? (-1.25 + Math.sin(now * 0.032) * 0.65) : (-limbSwing * 0.8);
 
                 // Голова (поворачивается по yaw и pitch)
@@ -1347,6 +1418,61 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
         gl.bindTexture(gl.TEXTURE_2D, window._worldTex);
       }
     }
+    // Отрисовка декоративной низкой 3D-кровати 1.8.9 на стартовой палубе
+    {
+      if (!window._bedTex) {
+        const bc = document.createElement('canvas'); bc.width = 16; bc.height = 16;
+        const bctx = bc.getContext('2d');
+        bctx.fillStyle = '#b82525'; bctx.fillRect(0, 0, 8, 8);   // Красное одеяло
+        bctx.fillStyle = '#f2f2f5'; bctx.fillRect(8, 0, 8, 8);   // Белая подушка
+        bctx.fillStyle = '#7a5229'; bctx.fillRect(0, 8, 16, 8);  // Деревянный каркас
+        const bt = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, bt);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bc);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        window._bedTex = bt;
+      }
+
+      const bx = (window._mp ? window._mp.getBaseX() : 0);
+      const bedParts = Array.of(
+        // [x0, y0, z0, x1, y1, z1, u0, v0, u1, v1]
+        Array.of(bx + 0.05, 64.18, 0.0,  bx + 0.95, 64.56, 1.35, 0.05, 0.05, 0.45, 0.45), // Красное одеяло
+        Array.of(bx + 0.05, 64.18, 1.35, bx + 0.95, 64.56, 1.95, 0.55, 0.05, 0.95, 0.45), // Белая подушка
+        Array.of(bx + 0.05, 64.0,  0.0,  bx + 0.22, 64.18, 0.17, 0.1,  0.6,  0.9,  0.9),  // Ножки 1-4
+        Array.of(bx + 0.78, 64.0,  0.0,  bx + 0.95, 64.18, 0.17, 0.1,  0.6,  0.9,  0.9),
+        Array.of(bx + 0.05, 64.0,  1.78, bx + 0.22, 64.18, 1.95, 0.1,  0.6,  0.9,  0.9),
+        Array.of(bx + 0.78, 64.0,  1.78, bx + 0.95, 64.18, 1.95, 0.1,  0.6,  0.9,  0.9)
+      );
+      const bVerts = Array.of();
+      const idx = Array.of(0, 1, 2, 0, 2, 3);
+      for (const p of bedParts) {
+        const [x0,y0,z0,x1,y1,z1,u0,v0,u1,v1] = p;
+        const faces = Array.of(
+          Array.of(Array.of(x0,y1,z1),Array.of(x1,y1,z1),Array.of(x1,y1,z0),Array.of(x0,y1,z0), 0,1,0),
+          Array.of(Array.of(x0,y0,z0),Array.of(x1,y0,z0),Array.of(x1,y0,z1),Array.of(x0,y0,z1), 0,-1,0),
+          Array.of(Array.of(x1,y0,z1),Array.of(x1,y0,z0),Array.of(x1,y1,z0),Array.of(x1,y1,z1), 1,0,0),
+          Array.of(Array.of(x0,y0,z0),Array.of(x0,y0,z1),Array.of(x0,y1,z1),Array.of(x0,y1,z0), -1,0,0),
+          Array.of(Array.of(x0,y0,z1),Array.of(x1,y0,z1),Array.of(x1,y1,z1),Array.of(x0,y1,z1), 0,0,1),
+          Array.of(Array.of(x1,y0,z0),Array.of(x0,y0,z0),Array.of(x0,y1,z0),Array.of(x1,y1,z0), 0,0,-1)
+        );
+        const fuv = Array.of(Array.of(u0,v1),Array.of(u1,v1),Array.of(u1,v0),Array.of(u0,v0));
+        for (const f of faces) {
+          for (const k of idx) {
+            bVerts.push(f[k][0], f[k][1], f[k][2], f[4], f[5], f[6], fuv[k][0] * 10.0, fuv[k][1], 0);
+          }
+        }
+      }
+      gl.bindTexture(gl.TEXTURE_2D, window._bedTex);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(bVerts), gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, stride, 0);
+      gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, stride, 3 * 4);
+      gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, stride, 6 * 4);
+      gl.vertexAttribPointer(aTile, 1, gl.FLOAT, false, stride, 8 * 4);
+      gl.drawArrays(gl.TRIANGLES, 0, bVerts.length / 9);
+      gl.bindTexture(gl.TEXTURE_2D, window._worldTex);
+    }
+
     const hit = raycast(4.5);
     if (hit) {
       const eps = 0.002;
@@ -1688,8 +1814,9 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
     if (!isSwinging || swingProg >= 0.65) { isSwinging = true; swingProg = 0; }
   }
 
-  window.addEventListener('mousedown', (e) => {
-    if (document.pointerLockElement !== gameCanvas) return;
+    window.addEventListener('mousedown', (e) => {
+    const isTouchDev = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (document.pointerLockElement !== gameCanvas && !isTouchDev) return;
     if (e.button === 2) { rmbHeld = true; holdTimer = 0; triggerSwing(); }
     else if (e.button === 0) triggerSwing();
   });
@@ -1763,7 +1890,7 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
       gl.enable(gl.DEPTH_TEST);
       gl.enable(gl.CULL_FACE);
       gl.useProgram(prog);
-      gl.uniformMatrix4fv(uProj, false, persp(70, 4 / 3, 0.05, 10.0));
+      gl.uniformMatrix4fv(uProj, false, persp(70, window._getAspect(w, h), 0.05, 10.0));
       gl.uniformMatrix4fv(uModel, false, m);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
@@ -1881,17 +2008,18 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
       const cell = document.createElement('div');
       cell.style.cssText = 'width:16px;height:16px;cursor:crosshair;';
       cell.addEventListener('contextmenu', (e) => e.preventDefault());
-      cell.addEventListener('mousedown', (e) => {
+            const toggleCell = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (e.button === 0) paintMode = 1;
-        else if (e.button === 2) paintMode = 0;
-        else return;
+        if (e.type === 'mousedown' && e.button === 2) paintMode = 0;
+        else paintMode = state.pixels[y][x] ? 0 : 1;
         state.pixels[y][x] = paintMode;
         updateGridUI();
         renderCrosshair();
         saveCrosshair();
-      });
+      };
+      cell.addEventListener('mousedown', toggleCell);
+      cell.addEventListener('touchstart', toggleCell, { passive: false });
       cell.addEventListener('mouseenter', () => {
         if (paintMode === null) return;
         state.pixels[y][x] = paintMode;
@@ -2076,28 +2204,18 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
     else mc.world.set(k, id);
   }
 
-  function rebuildFinishPlatform(dist, topY) {
-    // 1. Удаляем старую финишную платформу
-    const oldZEnd = -(2 + currentFinishDist);
-    const oldZStart = oldZEnd - 4;
-    for (let x = -2; x <= 2; x++) {
-      for (let z = oldZStart; z <= oldZEnd; z++) {
-        setWorldBlock(x, currentFinishY, z, 0);
-        setWorldBlock(x, currentFinishY - 1, z, 0);
+        function rebuildFinishPlatform(dist, topY) {
+    const oldCz = -(4 + currentFinishDist);
+    for (let x = -6; x <= 6; x++) {
+      for (let z = oldCz - 9; z <= oldCz + 3; z++) {
+        for (let y = currentFinishY - 1; y <= currentFinishY + 17; y++) {
+          setWorldBlock(x, y, z, 0);
+        }
       }
     }
-
-    // 2. Ставим новую финишную платформу на нужной дистанции и высоте
     currentFinishDist = dist;
     currentFinishY = topY;
-    const newZEnd = -(2 + dist);
-    const newZStart = newZEnd - 4;
-    for (let x = -2; x <= 2; x++) {
-      for (let z = newZStart; z <= newZEnd; z++) {
-        setWorldBlock(x, topY, z, 4);     // Золотой блок (финиш)
-        setWorldBlock(x, topY - 1, z, 5); // Камень снизу
-      }
-    }
+    window._buildHypixelIsland(setWorldBlock, 0, -(4 + dist), topY, true);
     mc.markDirty();
   }
 
@@ -2596,13 +2714,15 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
     ensureIslandForSlot(mySlot, true);
 
     // Переносим игрока на его выделенный остров
-    mc.player.x = baseX + 0.5;
-    mc.player.y = 64.0;
-    mc.player.z = 0.5;
-    mc.player.prevX = baseX + 0.5;
-    mc.player.prevY = 64.0;
-    mc.player.prevZ = 0.5;
-    mc.player.vx = 0; mc.player.vy = 0; mc.player.vz = 0;
+            if (mySlot !== 0 || mc.player.y < 63.0) {
+      mc.player.x = baseX + 0.5;
+      mc.player.y = 64.0;
+      mc.player.z = 2.5;
+      mc.player.prevX = baseX + 0.5;
+      mc.player.prevY = 64.0;
+      mc.player.prevZ = 2.5;
+      mc.player.vx = 0; mc.player.vy = 0; mc.player.vz = 0;
+    }
 
     updateOnlineCounter();
     publish('hello', { id: myId, slot: mySlot });
@@ -2778,113 +2898,342 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
   const overlay = document.getElementById('overlay');
   const ksRoot = document.getElementById('keystrokes');
   const perf = document.getElementById('perf');
-  const hotbar = document.getElementById('hotbar');
   if (!mc || !viewport || !gameCanvas) return;
 
-  // 1. Адаптация визуала под экран телефона
+  // Запрещаем ПК-захват мыши на телефоне, чтобы закрытие меню [H/G/M/K] не вызывало экран паузы
+  gameCanvas.requestPointerLock = () => {};
+
+  function enterFullscreen() {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    }
+    window.scrollTo(0, 1);
+  }
+
   const mobileStyle = document.createElement('style');
   mobileStyle.textContent = `
-    html, body { touch-action: none; overscroll-behavior: none; }
-    #perf { font-size: 11px !important; top: 6px !important; right: 8px !important; line-height: 1.25 !important; }
-    #hotbar { transform: translateX(-50%) scale(0.78) !important; transform-origin: bottom center !important; bottom: 8px !important; }
+    html, body, #viewport { width: 100vw !important; height: 100dvh !important; touch-action: none; overscroll-behavior: none; overflow: hidden; }
+    #perf { font-size: 11px !important; top: 38px !important; right: 8px !important; line-height: 1.25 !important; }
+    #bottom-hud { bottom: 6px !important; transform: translateX(-50%) scale(0.75) !important; transform-origin: bottom center !important; }
     #overlay h1 { font-size: 20px !important; }
     #overlay p { font-size: 12px !important; padding: 0 12px !important; }
+    #viewport > div[style*="z-index: 3"] {
+      top: 50% !important; left: 50% !important; right: auto !important;
+      transform: translate(-50%, -50%) scale(0.82) !important;
+      max-height: 92dvh !important; overflow-y: auto !important; touch-action: pan-y !important;
+    }
+    .bd-btn {
+      position: absolute; width: 52px; height: 52px;
+      background: rgba(32, 36, 44, 0.58);
+      border: 2px solid rgba(180, 190, 210, 0.55);
+      box-shadow: inset 0 0 0 2px rgba(15, 18, 24, 0.65);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      color: #e6ecf5; font-size: 20px; font-weight: bold;
+      pointer-events: auto; transform-origin: top left; box-sizing: border-box;
+    }
+    .bd-btn.active { background: rgba(255, 255, 255, 0.45); color: #111; }
+    .bd-btn.selected-edit, #bd-joy.selected-edit { outline: 2px solid #55FF55 !important; z-index: 30; }
   `;
   document.head.appendChild(mobileStyle);
 
   if (ksRoot) ksRoot.style.display = 'none';
-
-  // Прячем лишние десктопные подсказки [H], [G], [M], [K], [P] на телефоне
   if (perf) {
     Array.from(perf.children).forEach(el => {
       if (el.textContent && el.textContent.includes('[')) el.style.display = 'none';
     });
   }
 
-  // На телефоне requestPointerLock не нужен — убираем оверлей паузы при тапе
   if (overlay) {
-    overlay.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      overlay.style.display = 'none';
-    }, { passive: false });
-    overlay.addEventListener('click', () => {
-      overlay.style.display = 'none';
-    });
+    const onStartTap = (e) => { e.preventDefault(); enterFullscreen(); overlay.style.display = 'none'; };
+    overlay.addEventListener('touchstart', onStartTap, { passive: false });
+    overlay.addEventListener('click', onStartTap);
   }
 
-  // 2. Сенсорные кнопки для проверки на телефоне
+  const defaultLayout = {
+    joy:    { x: 5,  y: 54, s: 1.0 },
+    break:  { x: 10, y: 22, s: 1.1 },
+    place:  { x: 72, y: 24, s: 1.15 },
+    jump:   { x: 84, y: 24, s: 1.15 },
+    sprint: { x: 66, y: 52, s: 1.05 },
+    sneak:  { x: 82, y: 72, s: 1.15 }
+  };
+
+  let layout = JSON.parse(JSON.stringify(defaultLayout));
+  try {
+    const saved = JSON.parse(localStorage.getItem('mc189_bedrock_joy_layout'));
+    if (saved && saved.joy && typeof saved.joy.s === 'number') layout = { ...layout, ...saved };
+  } catch (e) {}
+  const saveLayout = () => { try { localStorage.setItem('mc189_bedrock_joy_layout', JSON.stringify(layout)); } catch (e) {} };
+
   const touchHud = document.createElement('div');
   touchHud.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:15;user-select:none;';
   touchHud.innerHTML = `
-    <div id="mob-pad" style="position:absolute;bottom:24px;left:22px;width:116px;height:116px;pointer-events:auto;">
-      <div data-key="KeyW" style="position:absolute;top:0;left:38px;width:40px;height:40px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;">▲</div>
-      <div data-key="KeyS" style="position:absolute;bottom:0;left:38px;width:40px;height:40px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;">▼</div>
-      <div data-key="KeyA" style="position:absolute;top:38px;left:0;width:40px;height:40px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;">◄</div>
-      <div data-key="KeyD" style="position:absolute;top:38px;right:0;width:40px;height:40px;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;">►</div>
+    <div style="position:absolute;top:8px;left:8px;display:flex;gap:6px;pointer-events:auto;z-index:22;">
+      <button id="mob-fs-btn" style="padding:6px 10px;background:rgba(20,24,32,0.78);color:#55FFFF;border:1px solid #55FFFF;border-radius:6px;font-family:inherit;font-size:11px;font-weight:bold;">⛶ Экран</button>
+      <button id="mob-edit-btn" style="padding:6px 10px;background:rgba(20,24,32,0.78);color:#FFFF55;border:1px solid #FFFF55;border-radius:6px;font-family:inherit;font-size:11px;font-weight:bold;">⚙ Кнопки</button>
     </div>
-    <div style="position:absolute;bottom:24px;right:20px;display:flex;flex-direction:column;gap:8px;pointer-events:auto;">
-      <div style="display:flex;gap:8px;">
-        <div id="mob-place" style="width:54px;height:44px;background:rgba(85,170,255,0.32);border:1px solid rgba(150,210,255,0.5);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:bold;">БЛОК</div>
-        <div id="mob-jump" style="width:54px;height:44px;background:rgba(255,255,255,0.20);border:1px solid rgba(255,255,255,0.4);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:bold;">ПРЫЖ</div>
+
+    <div style="position:absolute;top:8px;right:8px;pointer-events:auto;z-index:24;">
+      <button id="mob-fn-toggle" style="width:34px;height:28px;background:rgba(20,24,32,0.82);color:#fff;border:1px solid #aaa;border-radius:6px;font-family:inherit;font-size:14px;font-weight:bold;">▼</button>
+    </div>
+
+    <div id="mob-fn-menu" style="display:none;position:absolute;top:40px;right:8px;width:190px;background:rgba(16,19,26,0.95);border:1px solid #55FFFF;border-radius:8px;padding:8px;flex-direction:column;gap:5px;pointer-events:auto;z-index:24;font-size:12px;">
+      <button data-code="KeyH" class="mob-fn-item" style="padding:6px;background:#252c3a;color:#fff;border:1px solid #445;border-radius:4px;text-align:left;font-family:inherit;">✋ Рука [H]</button>
+      <button data-code="KeyG" class="mob-fn-item" style="padding:6px;background:#252c3a;color:#fff;border:1px solid #445;border-radius:4px;text-align:left;font-family:inherit;">✛ Прицел [G]</button>
+      <button data-code="KeyM" class="mob-fn-item" style="padding:6px;background:#252c3a;color:#fff;border:1px solid #445;border-radius:4px;text-align:left;font-family:inherit;">🏁 Трасса [M]</button>
+      <button data-code="KeyK" class="mob-fn-item" style="padding:6px;background:#252c3a;color:#fff;border:1px solid #445;border-radius:4px;text-align:left;font-family:inherit;">⌨ Keystrokes [K]</button>
+      <button data-code="KeyV" class="mob-fn-item" style="padding:6px;background:#252c3a;color:#fff;border:1px solid #445;border-radius:4px;text-align:left;font-family:inherit;">🖥 Формат 16:9/4:3 [V]</button>
+      <div style="display:flex;gap:4px;">
+        <button data-code="ArrowDown" class="mob-fn-item" style="flex:1;padding:6px;background:#252c3a;color:#FFFF55;border:1px solid #445;border-radius:4px;font-family:inherit;">FOV -</button>
+        <button data-code="ArrowUp" class="mob-fn-item" style="flex:1;padding:6px;background:#252c3a;color:#FFFF55;border:1px solid #445;border-radius:4px;font-family:inherit;">FOV +</button>
       </div>
-      <div id="mob-sneak" style="width:116px;height:36px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.35);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:bold;">ШИФТ</div>
+      <button data-code="KeyR" class="mob-fn-item" style="padding:6px;background:#6b2828;color:#fff;border:1px solid #a44;border-radius:4px;text-align:left;font-family:inherit;">↻ Рестарт [R]</button>
+    </div>
+
+    <div id="bd-joy" style="position:absolute;width:116px;height:116px;background:rgba(32,36,44,0.42);border:2px solid rgba(180,190,210,0.45);border-radius:14px;pointer-events:auto;transform-origin:top left;box-sizing:border-box;">
+      <div id="bd-joy-knob" style="position:absolute;left:35px;top:35px;width:42px;height:42px;background:rgba(220,230,245,0.65);border:2px solid #fff;border-radius:8px;pointer-events:none;"></div>
+    </div>
+
+    <div id="bd-break" class="bd-btn">⚔</div>
+    <div id="bd-place" class="bd-btn">✛</div>
+    <div id="bd-jump" class="bd-btn">⤒</div>
+    <div id="bd-sprint" class="bd-btn">»</div>
+    <div id="bd-sneak" class="bd-btn">⤓</div>
+
+        <div id="mob-editor-bar" style="display:none;position:absolute;top:6px;left:50%;transform:translateX(-50%);width:260px;background:rgba(15,18,24,0.95);border:1px solid #FFFF55;border-radius:8px;padding:8px 10px;color:#fff;font-size:12px;pointer-events:auto;z-index:25;">
+      <div style="margin-bottom:6px;color:#FFFF55;font-weight:bold;">Нажми на элемент и двигай его</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+        <span>Размер (<b id="mob-sel-name" style="color:#55FF55;">Джойстик</b>): <b id="mob-scale-txt">100%</b></span>
+        <input id="mob-scale-rng" type="range" min="0.5" max="1.8" step="0.05" value="1.0" style="flex:1;">
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="mob-reset-btn" style="flex:1;padding:6px;background:#aa4444;color:#fff;border:1px solid #511;border-radius:5px;font-family:inherit;">Сброс</button>
+        <button id="mob-done-btn" style="flex:1;padding:6px;background:#55aa55;color:#fff;border:1px solid #242;border-radius:5px;font-family:inherit;font-weight:bold;">Готово</button>
+      </div>
     </div>
   `;
   viewport.appendChild(touchHud);
+  const widgets = {
+    joy: touchHud.querySelector('#bd-joy'),
+    break: touchHud.querySelector('#bd-break'),
+    place: touchHud.querySelector('#bd-place'),
+    jump: touchHud.querySelector('#bd-jump'),
+    sprint: touchHud.querySelector('#bd-sprint'),
+    sneak: touchHud.querySelector('#bd-sneak')
+  };
+  const btnNames = { joy:'Джойстик', break:'⚔', place:'✛', jump:'⤒', sprint:'»', sneak:'⤓' };
 
-  function sendKey(code, down) {
-    window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+  function applyLayout() {
+    for (const [id, el] of Object.entries(widgets)) {
+      el.style.left = layout[id].x + '%';
+      el.style.top = layout[id].y + '%';
+      el.style.transform = `scale(${layout[id].s})`;
+    }
   }
+  applyLayout();
 
-  touchHud.querySelectorAll('[data-key]').forEach(btn => {
-    const code = btn.dataset.key;
-    btn.addEventListener('touchstart', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      btn.style.background = 'rgba(255,255,255,0.45)';
-      sendKey(code, true);
-    }, { passive: false });
-    const endFn = (e) => {
-      e.preventDefault(); e.stopPropagation();
-      btn.style.background = 'rgba(255,255,255,0.18)';
-      sendKey(code, false);
-    };
-    btn.addEventListener('touchend', endFn, { passive: false });
-    btn.addEventListener('touchcancel', endFn, { passive: false });
+  const fnToggle = touchHud.querySelector('#mob-fn-toggle');
+  const fnMenu = touchHud.querySelector('#mob-fn-menu');
+  let fnOpen = false;
+  fnToggle.addEventListener('click', () => {
+    fnOpen = !fnOpen;
+    fnMenu.style.display = fnOpen ? 'flex' : 'none';
+    fnToggle.textContent = fnOpen ? '▲' : '▼';
   });
 
-  const jumpBtn = touchHud.querySelector('#mob-jump');
-  jumpBtn.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); sendKey('Space', true); }, { passive: false });
-  jumpBtn.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); sendKey('Space', false); }, { passive: false });
+  touchHud.querySelectorAll('.mob-fn-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const code = btn.dataset.code;
+      window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
+      if (code !== 'ArrowUp' && code !== 'ArrowDown') {
+        fnOpen = false;
+        fnMenu.style.display = 'none';
+        fnToggle.textContent = '▼';
+      }
+    });
+  });
+
+  let editMode = false, selectedBtnId = 'joy', dragTarget = null, dragOffsetX = 0, dragOffsetY = 0;
+  const editBar = touchHud.querySelector('#mob-editor-bar');
+  const scaleRng = touchHud.querySelector('#mob-scale-rng');
+  const scaleTxt = touchHud.querySelector('#mob-scale-txt');
+  const selNameEl = touchHud.querySelector('#mob-sel-name');
+
+  function selectBtnForEdit(id) {
+    selectedBtnId = id;
+    for (const [k, el] of Object.entries(widgets)) el.classList.toggle('selected-edit', editMode && k === id);
+    selNameEl.textContent = btnNames[id] || id;
+    scaleRng.value = layout[id].s;
+    scaleTxt.textContent = Math.round(layout[id].s * 100) + '%';
+  }
+
+  touchHud.querySelector('#mob-fs-btn').addEventListener('click', enterFullscreen);
+  touchHud.querySelector('#mob-edit-btn').addEventListener('click', () => {
+    editMode = !editMode;
+    editBar.style.display = editMode ? 'block' : 'none';
+    for (const el of Object.values(widgets)) {
+      el.style.outline = editMode ? '1px dashed #FFFF55' : 'none';
+      el.classList.remove('selected-edit');
+    }
+    if (editMode) selectBtnForEdit(selectedBtnId);
+  });
+
+  touchHud.querySelector('#mob-done-btn').addEventListener('click', () => {
+    editMode = false;
+    editBar.style.display = 'none';
+    for (const el of Object.values(widgets)) { el.style.outline = 'none'; el.classList.remove('selected-edit'); }
+    saveLayout();
+  });
+
+  touchHud.querySelector('#mob-reset-btn').addEventListener('click', () => {
+    layout = JSON.parse(JSON.stringify(defaultLayout));
+    selectBtnForEdit(selectedBtnId);
+    applyLayout();
+    saveLayout();
+  });
+
+  scaleRng.addEventListener('input', () => {
+    layout[selectedBtnId].s = parseFloat(scaleRng.value);
+    scaleTxt.textContent = Math.round(layout[selectedBtnId].s * 100) + '%';
+    applyLayout();
+    saveLayout();
+  });
+
+  for (const [id, el] of Object.entries(widgets)) {
+    el.addEventListener('touchstart', (e) => {
+      if (!editMode) return;
+      e.preventDefault(); e.stopPropagation();
+      selectBtnForEdit(id);
+      const t = e.changedTouches[0];
+      const rect = el.getBoundingClientRect();
+      dragTarget = id; dragOffsetX = t.clientX - rect.left; dragOffsetY = t.clientY - rect.top;
+    }, { passive: false });
+
+    el.addEventListener('touchmove', (e) => {
+      if (!editMode || dragTarget !== id) return;
+      e.preventDefault(); e.stopPropagation();
+      const t = e.changedTouches[0];
+      layout[id].x = Number(Math.max(0, Math.min(92, ((t.clientX - dragOffsetX) / window.innerWidth) * 100)).toFixed(1));
+      layout[id].y = Number(Math.max(0, Math.min(92, ((t.clientY - dragOffsetY) / window.innerHeight) * 100)).toFixed(1));
+      applyLayout();
+    }, { passive: false });
+
+    el.addEventListener('touchend', () => { if (editMode && dragTarget === id) { dragTarget = null; saveLayout(); } });
+  }
+
+  const sendKey = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+  const joyBox = widgets.joy;
+  const joyKnob = touchHud.querySelector('#bd-joy-knob');
+  const joyState = { KeyW: false, KeyS: false, KeyA: false, KeyD: false };
+  let joyTouchId = null;
+
+  function setJoyDir(nx, ny) {
+    const next = { KeyW: ny < -0.28, KeyS: ny > 0.28, KeyA: nx < -0.28, KeyD: nx > 0.28 };
+    for (const k of Array.of('KeyW', 'KeyS', 'KeyA', 'KeyD')) {
+      if (joyState[k] !== next[k]) { joyState[k] = next[k]; sendKey(k, next[k]); }
+    }
+  }
+
+  function updateJoyVisual(clientX, clientY) {
+    const rect = joyBox.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.34;
+    let dx = clientX - cx, dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+    const scale = layout.joy.s || 1;
+    joyKnob.style.transform = `translate(${dx / scale}px, ${dy / scale}px)`;
+    setJoyDir(dx / maxR, dy / maxR);
+  }
+  joyBox.addEventListener('touchstart', (e) => {
+    if (editMode) return;
+    e.preventDefault(); e.stopPropagation();
+    if (joyTouchId === null && e.changedTouches.length > 0) {
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoyVisual(t.clientX, t.clientY);
+    }
+  }, { passive: false });
+
+  joyBox.addEventListener('touchmove', (e) => {
+    if (editMode) return;
+    e.preventDefault(); e.stopPropagation();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === joyTouchId) updateJoyVisual(t.clientX, t.clientY);
+    }
+  }, { passive: false });
+
+  const resetJoy = (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === joyTouchId) {
+        joyTouchId = null;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+        setJoyDir(0, 0);
+      }
+    }
+  };
+  joyBox.addEventListener('touchend', resetJoy, { passive: false });
+  joyBox.addEventListener('touchcancel', resetJoy, { passive: false });
+
+  widgets.jump.addEventListener('touchstart', (e) => { if (!editMode) { e.preventDefault(); e.stopPropagation(); widgets.jump.classList.add('active'); sendKey('Space', true); } }, { passive: false });
+  widgets.jump.addEventListener('touchend', (e) => { if (!editMode) { e.preventDefault(); e.stopPropagation(); widgets.jump.classList.remove('active'); sendKey('Space', false); } }, { passive: false });
+
+  let sprintOn = false;
+  widgets.sprint.addEventListener('touchstart', (e) => {
+    if (editMode) return;
+    e.preventDefault(); e.stopPropagation();
+    sprintOn = !sprintOn;
+    widgets.sprint.style.background = sprintOn ? 'rgba(85,255,85,0.45)' : 'rgba(32,36,44,0.58)';
+    sendKey('ControlLeft', sprintOn);
+  }, { passive: false });
 
   let sneakOn = false;
-  const sneakBtn = touchHud.querySelector('#mob-sneak');
-  sneakBtn.addEventListener('touchstart', (e) => {
+  widgets.sneak.addEventListener('touchstart', (e) => {
+    if (editMode) return;
     e.preventDefault(); e.stopPropagation();
     sneakOn = !sneakOn;
-    sneakBtn.style.background = sneakOn ? 'rgba(85,255,85,0.38)' : 'rgba(255,255,255,0.16)';
+    widgets.sneak.style.background = sneakOn ? 'rgba(85,255,85,0.45)' : 'rgba(32,36,44,0.58)';
     sendKey('KeyZ', sneakOn);
   }, { passive: false });
 
-  const placeBtn = touchHud.querySelector('#mob-place');
-  placeBtn.addEventListener('touchstart', (e) => {
+  widgets.place.addEventListener('touchstart', (e) => {
+    if (editMode) return;
     e.preventDefault(); e.stopPropagation();
+    widgets.place.classList.add('active');
     window.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
   }, { passive: false });
-  placeBtn.addEventListener('touchend', (e) => {
+  widgets.place.addEventListener('touchend', (e) => {
+    if (editMode) return;
     e.preventDefault(); e.stopPropagation();
+    widgets.place.classList.remove('active');
     window.dispatchEvent(new MouseEvent('mouseup', { button: 2, bubbles: true }));
   }, { passive: false });
 
-  // 3. Поворот камеры свайпом пальца по экрану
-  let lookTouchId = null;
-  let lastTouchX = 0;
-  let lastTouchY = 0;
+  widgets.break.addEventListener('touchstart', (e) => {
+    if (editMode) return;
+    e.preventDefault(); e.stopPropagation();
+    widgets.break.classList.add('active');
+    window.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+  }, { passive: false });
+  widgets.break.addEventListener('touchend', (e) => {
+    if (editMode) return;
+    e.preventDefault(); e.stopPropagation();
+    widgets.break.classList.remove('active');
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true }));
+  }, { passive: false });
+
+  let lookTouchId = null, lastTouchX = 0, lastTouchY = 0;
   const limitPitch = (89.9 * Math.PI) / 180;
 
   gameCanvas.addEventListener('touchstart', (e) => {
     e.preventDefault();
-    if (overlay && overlay.style.display !== 'none') overlay.style.display = 'none';
-    if (lookTouchId === null && e.changedTouches.length > 0) {
+    if (overlay && overlay.style.display !== 'none') { enterFullscreen(); overlay.style.display = 'none'; }
+    if (!editMode && lookTouchId === null && e.changedTouches.length > 0) {
       const t = e.changedTouches[0];
       lookTouchId = t.identifier;
       lastTouchX = t.clientX;
@@ -2894,6 +3243,7 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
 
   gameCanvas.addEventListener('touchmove', (e) => {
     e.preventDefault();
+    if (editMode) return;
     for (let i = 0; i < e.changedTouches.length; i++) {
       const t = e.changedTouches[i];
       if (t.identifier === lookTouchId) {
@@ -2901,24 +3251,67 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
         const dy = t.clientY - lastTouchY;
         lastTouchX = t.clientX;
         lastTouchY = t.clientY;
-
         mc.player.yaw -= dx * 0.0055;
-        mc.player.pitch -= dy * 0.0055;
-        if (mc.player.pitch > limitPitch) mc.player.pitch = limitPitch;
-        if (mc.player.pitch < -limitPitch) mc.player.pitch = -limitPitch;
+        mc.player.pitch = Math.max(-limitPitch, Math.min(limitPitch, mc.player.pitch - dy * 0.0055));
       }
     }
   }, { passive: false });
 
   const resetLookTouch = (e) => {
     for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === lookTouchId) {
-        lookTouchId = null;
-      }
+      if (e.changedTouches[i].identifier === lookTouchId) lookTouchId = null;
     }
   };
   gameCanvas.addEventListener('touchend', resetLookTouch, { passive: false });
   gameCanvas.addEventListener('touchcancel', resetLookTouch, { passive: false });
+})();
+</script>
+<style>
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    height: 22px; background: rgba(255,255,255,0.16);
+    border-radius: 6px; outline: none; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 22px; height: 22px; border-radius: 5px;
+    background: #55FFFF; border: 2px solid #111; cursor: pointer;
+  }
+</style>
+<script>
+(() => {
+  const perf = document.getElementById('perf');
+  const msgEl = document.getElementById('msg');
+  if (!perf || !window._toggleAspect || !window._setFov) return;
+
+  const savedAsp = localStorage.getItem('mc189_aspect') || '4:3';
+  const aspectEl = document.createElement('div');
+  aspectEl.style.color = '#AAAAAA';
+  aspectEl.textContent = `Aspect: ${savedAsp} [V]`;
+  perf.appendChild(aspectEl);
+
+  const fovLabel = (v) => (v >= 110 ? 'Quake Pro' : (v === 70 ? 'Normal' : String(v)));
+  const fovEl = document.createElement('div');
+  fovEl.style.color = '#AAAAAA';
+  fovEl.textContent = `FOV: ${fovLabel(window._getFov())} (↑ / ↓)`;
+  perf.appendChild(fovEl);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyV' && !e.repeat) {
+      const mode = window._toggleAspect();
+      aspectEl.textContent = `Aspect: ${mode} [V]`;
+      if (msgEl) {
+        msgEl.textContent = `ФОРМАТ: ${mode}`;
+        msgEl.style.color = '#55FFFF';
+        msgEl.style.opacity = '1';
+        setTimeout(() => { msgEl.style.opacity = '0'; }, 900);
+      }
+    } else if (e.code === 'ArrowUp') {
+      fovEl.textContent = `FOV: ${fovLabel(window._setFov(window._getFov() + 5))} (↑ / ↓)`;
+    } else if (e.code === 'ArrowDown') {
+      fovEl.textContent = `FOV: ${fovLabel(window._setFov(window._getFov() - 5))} (↑ / ↓)`;
+    }
+  });
 })();
 </script>
 </body>
