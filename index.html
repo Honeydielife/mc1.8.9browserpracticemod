@@ -1390,16 +1390,16 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
         const limbSwing = Math.sin(rp.walk) * Math.min(0.85, speed * 14);
         const sneakY = rp.snk ? -0.12 : 0;
         const bodyPitch = rp.snk ? -0.42 : 0;
-        const swingArmX = rp.swg ? (-1.25 + Math.sin(now * 0.032) * 0.65) : (-limbSwing * 0.8);
+        const swingArmX = rp.swg ? (1.25 - Math.sin(now * 0.032) * 0.65) : (-limbSwing * 0.8);
 
                 // Голова (поворачивается по yaw и pitch)
         pushBox(rp.rx, rp.ry + 1.44 + sneakY, rp.rz, -0.24, 0, -0.24, 0.48, 0.48, 0.48, (rp.pitch || 0), rp.ryaw, 0, uvHead);
         // Торс (наклоняется вперёд при шифте)
         pushBox(rp.rx, rp.ry + 1.44 + sneakY, rp.rz, -0.24, -0.72, -0.12, 0.48, 0.72, 0.24, bodyPitch, rp.ryaw, 0, uvBody);
-        // Правая рука (анимация клика при строительстве + ходьба)
-        pushBox(rp.rx, rp.ry + 1.44 + sneakY, rp.rz, 0.24, -0.72, -0.12, 0.24, 0.72, 0.24, swingArmX + bodyPitch * 0.5, rp.ryaw, 0, uvArm);
+                // Правая рука (анимация клика при строительстве + ходьба)
+        pushBox(rp.rx, rp.ry + 1.44 + sneakY, rp.rz, 0.24, -0.72, -0.12, 0.24, 0.72, 0.24, swingArmX - bodyPitch * 0.5, rp.ryaw, 0, uvArm);
         // Левая рука
-        pushBox(rp.rx, rp.ry + 1.44 + sneakY, rp.rz, -0.48, -0.72, -0.12, 0.24, 0.72, 0.24, limbSwing * 0.8 + bodyPitch * 0.5, rp.ryaw, 0, uvArm);
+        pushBox(rp.rx, rp.ry + 1.44 + sneakY, rp.rz, -0.48, -0.72, -0.12, 0.24, 0.72, 0.24, limbSwing * 0.8 - bodyPitch * 0.5, rp.ryaw, 0, uvArm);
         // Правая нога
         pushBox(rp.rx, rp.ry + 0.72 + sneakY * 0.5, rp.rz, 0.0, -0.72, -0.12, 0.24, 0.72, 0.24, limbSwing, rp.ryaw, 0, uvLeg);
         // Левая нога
