@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>MC 1.8.9 Bridging Practice v2.7.5</title>
+<title>MC 1.8.9 Bridging Practice v2.8</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
   html, body {
@@ -206,7 +206,8 @@
     for (const s of WOOL_SLOTS) {
       woolCountEls[s].textContent = String(woolStacks[s]);
     }
-    heldLabelEl.textContent = (selectedSlot in woolStacks) ? 'Blue Wool' : '';
+        const curCol = (window._WOOL_PALETTE || []).find(c => c.id === (localStorage.getItem('mc189_wool_color') || 'blue')) || { label: 'Blue Wool' };
+    heldLabelEl.textContent = (selectedSlot in woolStacks) ? curCol.label : '';
   }
 
   function selectSlot(idx) {
@@ -259,7 +260,7 @@
     varying float vTile;
     varying float vLight;
     void main() {
-      float tiles = 10.0;
+      float tiles = 15.0;
       vec2 uv = vec2((vTile + vUv.x) / tiles, vUv.y);
       vec4 col = texture2D(uTex, uv);
       gl_FragColor = vec4(col.rgb * vLight, col.a);
@@ -279,11 +280,11 @@
   gl.useProgram(prog);
 
   // --- Procedural 16x16 Pixel Atlas (6 tiles) ---
-   function createAtlas() {
+     function createAtlas() {
     const c = document.createElement('canvas');
-    c.width = 160; c.height = 16;
+    c.width = 240; c.height = 16;
     const ctx = c.getContext('2d');
-    const img = ctx.createImageData(160, 16);
+    const img = ctx.createImageData(240, 16);
     const d = img.data;
 
     function hash(x, y, s) {
@@ -291,11 +292,11 @@
       return n - Math.floor(n);
     }
 
-    for (let t = 0; t < 10; t++) {
+    for (let t = 0; t < 15; t++) {
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
           const px = t * 16 + x;
-          const idx = (y * 160 + px) * 4;
+          const idx = (y * 240 + px) * 4;
           const rNoise = (hash(x, y, t) - 0.5) * 20;
           let r = 128, g = 128, b = 128;
 
@@ -310,21 +311,30 @@
             r = 248 + rNoise * 0.5 + border; g = 205 + rNoise * 0.5 + border; b = 45 + rNoise * 0.5 + border;
           } else if (t === 5) { r = 125 + rNoise; g = 125 + rNoise; b = 128 + rNoise; }
           else if (t === 6) {
-            // Тёмные дубовые доски (края палубы Hypixel)
             const plank = (y % 4 === 0) ? -22 : 0;
             r = 104 + rNoise * 0.4 + plank; g = 72 + rNoise * 0.4 + plank; b = 40 + rNoise * 0.4 + plank;
           } else if (t === 7) {
-            // Светлые берёзовые доски (центр палубы Hypixel)
             const plank = (y % 4 === 0) ? -18 : 0;
             r = 196 + rNoise * 0.4 + plank; g = 178 + rNoise * 0.4 + plank; b = 122 + rNoise * 0.4 + plank;
           } else if (t === 8) {
-            // Белая шерсть (купол воздушного шара)
             const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -10 : 0;
             r = 236 + rNoise * 0.35 + border; g = 238 + rNoise * 0.35 + border; b = 242 + rNoise * 0.35 + border;
           } else if (t === 9) {
-            // Каменные кирпичи (колонны арки)
             const mortar = (y % 4 === 0 || ((x + (Math.floor(y / 4) * 4)) % 8 === 0)) ? -30 : 0;
             r = 118 + rNoise * 0.7 + mortar; g = 120 + rNoise * 0.7 + mortar; b = 124 + rNoise * 0.7 + mortar;
+          } else if (t >= 10 && t <= 14) {
+            const extraCols = Array.of(
+              Array.of(196, 44, 44),   // 10: Красный
+              Array.of(56, 176, 56),   // 11: Зелёный
+              Array.of(235, 205, 45),  // 12: Жёлтый
+              Array.of(235, 237, 242), // 13: Белый
+              Array.of(148, 52, 198)   // 14: Фиолетовый
+            );
+            const ec = extraCols[t - 10];
+            const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -14 : 0;
+            r = ec[0] + rNoise * 0.45 + border;
+            g = ec[1] + rNoise * 0.45 + border;
+            b = ec[2] + rNoise * 0.45 + border;
           }
 
           d[idx] = Math.max(0, Math.min(255, r));
@@ -345,6 +355,44 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
   createAtlas();
+    const WOOL_PALETTE = Array.of(
+    { id: 'blue',   blockId: 3,  label: 'Blue Wool',   r: 36,  g: 52,  b: 198 },
+    { id: 'red',    blockId: 10, label: 'Red Wool',    r: 196, g: 44,  b: 44  },
+    { id: 'green',  blockId: 11, label: 'Green Wool',  r: 56,  g: 176, b: 56  },
+    { id: 'yellow', blockId: 12, label: 'Yellow Wool', r: 235, g: 205, b: 45  },
+    { id: 'white',  blockId: 13, label: 'White Wool',  r: 235, g: 237, b: 242 },
+    { id: 'purple', blockId: 14, label: 'Purple Wool', r: 148, g: 52,  b: 198 }
+  );
+  window._WOOL_PALETTE = WOOL_PALETTE;
+  window._getMyWoolId = () => {
+    const cur = WOOL_PALETTE.find(c => c.id === (localStorage.getItem('mc189_wool_color') || 'blue'));
+    return cur ? cur.blockId : 3;
+  };
+
+  window._setWoolColor = function(colorId) {
+    const col = WOOL_PALETTE.find(c => c.id === colorId) || WOOL_PALETTE[0];
+    localStorage.setItem('mc189_wool_color', col.id);
+
+    // Перекрашиваем только блоки на СВОЁМ острове (пояс шара и свой мост), не трогая соседей
+    const woolIds = new Set(Array.of(3, 10, 11, 12, 13, 14));
+    let changed = false;
+    for (const [k, id] of Array.from(world.entries())) {
+      if (woolIds.has(id)) {
+        const px = parseInt(k.split(',')[0], 10);
+        if (Math.abs(px - islandBaseX) <= 10) {
+          world.set(k, col.blockId);
+          changed = true;
+        }
+      }
+    }
+    if (changed) meshDirty = true;
+
+    if (window._updateHandWoolTex) window._updateHandWoolTex(col);
+    if (window._updateHotbarWoolIcons) window._updateHotbarWoolIcons(col);
+    if (heldLabelEl && heldLabelEl.textContent) heldLabelEl.textContent = col.label;
+    return col;
+  };
+  setTimeout(() => window._setWoolColor(localStorage.getItem('mc189_wool_color') || 'blue'), 120);
 
   // --- World Storage ---
   const world = new Map();
@@ -371,7 +419,8 @@
         const dz = step * dir;
         if (Math.abs(dx) === 3 && step === -2) continue;
         const isLightCenter = (Math.abs(dx) <= 1 && step <= 2) || (Math.abs(dx) === 2 && step >= 0 && step <= 2);
-        const topId = isFinish ? 4 : (isLightCenter ? 7 : 6);
+                const isFinishGold = isFinish && Math.abs(dx) <= 1 && step <= -1;
+        const topId = isFinishGold ? 4 : (isLightCenter ? 7 : 6);
         writeFn(cx + dx, baseY, cz + dz, topId);
         writeFn(cx + dx, baseY - 1, cz + dz, 6);
       }
@@ -404,7 +453,8 @@
           const minD2 = (r - 1.4) * (r - 1.4);
           if (d2 <= maxD2 && (L.dy === 0 || L.dy === 10 || d2 >= minD2)) {
             const isStripe = (L.dy === 5 || L.dy === 6);
-            writeFn(cx + dx, y, bCenterZ + dz, isStripe ? 3 : 8);
+                        const stripeId = (cx === islandBaseX && window._getMyWoolId) ? window._getMyWoolId() : 3;
+            writeFn(cx + dx, y, bCenterZ + dz, isStripe ? stripeId : 8);
           }
         }
       }
@@ -654,6 +704,7 @@ window._toggleAspect = () => {
   });
 
   document.addEventListener('pointerlockchange', () => {
+    if (window._isChatOpen) { overlay.style.display = 'none'; return; }
     if (document.pointerLockElement === canvas) {
       overlay.style.display = 'none';
     } else {
@@ -783,8 +834,9 @@ if (Math.abs(tx - islandBaseX) > 9) return false;
 if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
     if (aabbIntersectsBlock(player.x, player.y, player.z, tx, ty, tz)) return false;
 
-    setBlock(tx, ty, tz, 3, true);
-    if (window._mp.onBlockChange) window._mp.onBlockChange(`${tx},${ty},${tz}`, 3);
+        const myWoolId = window._getMyWoolId ? window._getMyWoolId() : 3;
+    setBlock(tx, ty, tz, myWoolId, true);
+    if (window._mp.onBlockChange) window._mp.onBlockChange(`${tx},${ty},${tz}`, myWoolId);
     blocksPlacedCount++;
     ksComboEl.textContent = `${blocksPlacedCount} Blocks`;
 
@@ -808,14 +860,15 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
   }
 
   // --- Exact MCP 1.8.9 AABB Collision & Sneak Edge-Clamping + StepHeight ---
-  function getCollidingBoxes(bb) {
+    function getCollidingBoxes(bb) {
     const boxes = [];
-    const x0 = Math.floor(bb[0]);
-    const x1 = Math.floor(bb[3] + 1.0);
-    const y0 = Math.floor(bb[1]);
-    const y1 = Math.floor(bb[4] + 1.0);
-    const z0 = Math.floor(bb[2]);
-    const z1 = Math.floor(bb[5] + 1.0);
+    const eps = 1e-5;
+    const x0 = Math.floor(bb[0] - eps);
+    const x1 = Math.floor(bb[3] + eps);
+    const y0 = Math.floor(bb[1] - eps);
+    const y1 = Math.floor(bb[4] + eps);
+    const z0 = Math.floor(bb[2] - eps);
+    const z1 = Math.floor(bb[5] + eps);
 
     for (let bx = x0; bx <= x1; bx++) {
       for (let by = y0; by <= y1; by++) {
@@ -826,11 +879,10 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
         }
       }
     }
- // Коллизия кровати на стартовой палубе (высота 0.5625 как в 1.8.9)
- const bedBox = Array.of(islandBaseX + 0.05, 64.0, 0.0, islandBaseX + 0.95, 64.5625, 1.95);
- if (bedBox[3] > bb[0] && bedBox[0] < bb[3] && bedBox[4] > bb[1] && bedBox[1] < bb[4] && bedBox[5] > bb[2] && bedBox[2] < bb[5]) {
-   boxes.push(bedBox);
- }
+    const bedBox = Array.of(islandBaseX + 0.05, 64.0, 0.0, islandBaseX + 0.95, 64.5625, 1.95);
+    if (bedBox[3] > bb[0] && bedBox[0] < bb[3] && bedBox[4] > bb[1] && bedBox[1] < bb[4] && bedBox[5] > bb[2] && bedBox[2] < bb[5]) {
+      boxes.push(bedBox);
+    }
     return boxes;
   }
 
@@ -875,12 +927,12 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
     return offsetY;
   }
 
-  function calculateXOffset(bb, other, offsetX) {
+ function calculateXOffset(bb, other, offsetX) {
     if (other[4] > bb[1] && other[1] < bb[4] && other[5] > bb[2] && other[2] < bb[5]) {
-      if (offsetX > 0.0 && other[0] >= bb[3]) {
+      if (offsetX > 0.0 && other[0] >= bb[3] - 1e-4) {
         const d = other[0] - bb[3];
         if (d < offsetX) offsetX = d;
-      } else if (offsetX < 0.0 && other[3] <= bb[0]) {
+      } else if (offsetX < 0.0 && other[3] <= bb[0] + 1e-4) {
         const d = other[3] - bb[0];
         if (d > offsetX) offsetX = d;
       }
@@ -888,12 +940,12 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
     return offsetX;
   }
 
-  function calculateZOffset(bb, other, offsetZ) {
+ function calculateZOffset(bb, other, offsetZ) {
     if (other[4] > bb[1] && other[1] < bb[4] && other[3] > bb[0] && other[0] < bb[3]) {
-      if (offsetZ > 0.0 && other[2] >= bb[5]) {
+      if (offsetZ > 0.0 && other[2] >= bb[5] - 1e-4) {
         const d = other[2] - bb[5];
         if (d < offsetZ) offsetZ = d;
-      } else if (offsetZ < 0.0 && other[5] <= bb[2]) {
+      } else if (offsetZ < 0.0 && other[5] <= bb[2] + 1e-4) {
         const d = other[5] - bb[2];
         if (d > offsetZ) offsetZ = d;
       }
@@ -959,7 +1011,7 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
     bb = offsetBB(bb, 0.0, 0.0, dz);
 
     const wasOnGround = player.onGround || (origDy !== dy && origDy < 0.0);
-    if (STEP_HEIGHT > 0.0 && wasOnGround && !player.sneaking && (origDx !== dx || origDz !== dz)) {
+    if (STEP_HEIGHT > 0.0 && wasOnGround && !player.sneaking && player.y < 64.55 && (origDx !== dx || origDz !== dz)) {
       const preStepDx = dx, preStepDy = dy, preStepDz = dz;
       const preStepBB = bb.slice();
 
@@ -1294,7 +1346,6 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
         fill(0, 8, 32, 3, '#3b2516');    // Волосы по кругу
         fill(8, 11, 1, 2, '#3b2516');    // Виски
         fill(15, 11, 1, 2, '#3b2516');
-        fill(16, 8, 8, 8, '#3b2516');    // Затылок
         // Глаза и рот/бородка Стива
         fill(9, 12, 2, 1, '#ffffff'); fill(10, 12, 1, 1, '#493895'); // Левый глаз
         fill(13, 12, 2, 1, '#ffffff'); fill(13, 12, 1, 1, '#493895'); // Правый глаз
@@ -1351,7 +1402,7 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
           for (const k of idx) {
             const p = xform(corners[f * 4 + k]);
             // Умножаем U на 6.0, так как шейдер делит vUv.x на 6.0 для атласа блоков
-            pVerts.push(p[0], p[1], p[2], n[0], n[1], n[2], fuv[k][0] * 10.0, fuv[k][1], 0);
+            pVerts.push(p[0], p[1], p[2], n[0], n[1], n[2], fuv[k][0] * 15.0, fuv[k][1], 0);
           }
         }
       }
@@ -1434,16 +1485,23 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
         window._bedTex = bt;
       }
 
-      const bx = (window._mp ? window._mp.getBaseX() : 0);
-      const bedParts = Array.of(
-        // [x0, y0, z0, x1, y1, z1, u0, v0, u1, v1]
-        Array.of(bx + 0.05, 64.18, 0.0,  bx + 0.95, 64.56, 1.35, 0.05, 0.05, 0.45, 0.45), // Красное одеяло
-        Array.of(bx + 0.05, 64.18, 1.35, bx + 0.95, 64.56, 1.95, 0.55, 0.05, 0.95, 0.45), // Белая подушка
-        Array.of(bx + 0.05, 64.0,  0.0,  bx + 0.22, 64.18, 0.17, 0.1,  0.6,  0.9,  0.9),  // Ножки 1-4
-        Array.of(bx + 0.78, 64.0,  0.0,  bx + 0.95, 64.18, 0.17, 0.1,  0.6,  0.9,  0.9),
-        Array.of(bx + 0.05, 64.0,  1.78, bx + 0.22, 64.18, 1.95, 0.1,  0.6,  0.9,  0.9),
-        Array.of(bx + 0.78, 64.0,  1.78, bx + 0.95, 64.18, 1.95, 0.1,  0.6,  0.9,  0.9)
-      );
+            const bedXs = new Set(Array.of(window._mp ? window._mp.getBaseX() : 0));
+      if (window._mp) {
+        for (const rp of window._mp.remotePlayers.values()) {
+          if (typeof rp.slot === 'number') bedXs.add(rp.slot * 25);
+        }
+      }
+      const bedParts = Array.of();
+      for (const bx of bedXs) {
+        bedParts.push(
+          Array.of(bx + 0.05, 64.18, 0.0,  bx + 0.95, 64.56, 1.35, 0.05, 0.05, 0.45, 0.45),
+          Array.of(bx + 0.05, 64.18, 1.35, bx + 0.95, 64.56, 1.95, 0.55, 0.05, 0.95, 0.45),
+          Array.of(bx + 0.05, 64.0,  0.0,  bx + 0.22, 64.18, 0.17, 0.1,  0.6,  0.9,  0.9),
+          Array.of(bx + 0.78, 64.0,  0.0,  bx + 0.95, 64.18, 0.17, 0.1,  0.6,  0.9,  0.9),
+          Array.of(bx + 0.05, 64.0,  1.78, bx + 0.22, 64.18, 1.95, 0.1,  0.6,  0.9,  0.9),
+          Array.of(bx + 0.78, 64.0,  1.78, bx + 0.95, 64.18, 1.95, 0.1,  0.6,  0.9,  0.9)
+        );
+      }
       const bVerts = Array.of();
       const idx = Array.of(0, 1, 2, 0, 2, 3);
       for (const p of bedParts) {
@@ -1459,7 +1517,7 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
         const fuv = Array.of(Array.of(u0,v1),Array.of(u1,v1),Array.of(u1,v0),Array.of(u0,v0));
         for (const f of faces) {
           for (const k of idx) {
-            bVerts.push(f[k][0], f[k][1], f[k][2], f[4], f[5], f[6], fuv[k][0] * 10.0, fuv[k][1], 0);
+            bVerts.push(f[k][0], f[k][1], f[k][2], f[4], f[5], f[6], fuv[k][0] * 15.0, fuv[k][1], 0);
           }
         }
       }
@@ -1759,6 +1817,27 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, texCanvas);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  window._updateHandWoolTex = function(col) {
+    const hc = document.createElement('canvas');
+    hc.width = 16; hc.height = 16;
+    const hctx = hc.getContext('2d');
+    const img = hctx.createImageData(16, 16);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const i = (y * 16 + x) * 4;
+        const n = (Math.sin(x * 127.1 + y * 311.7 + 224.1) * 43758.5453) % 1;
+        const rNoise = (Math.abs(n) - 0.5) * 20;
+        const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -14 : 0;
+        img.data[i]     = Math.max(0, Math.min(255, col.r + rNoise * 0.45 + border));
+        img.data[i + 1] = Math.max(0, Math.min(255, col.g + rNoise * 0.45 + border));
+        img.data[i + 2] = Math.max(0, Math.min(255, col.b + rNoise * 0.45 + border));
+        img.data[i + 3] = 255;
+      }
+    }
+    hctx.putImageData(img, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, hc);
+  };
 
   const faces = Array.of(
     { n: Array.of(0, 1, 0),  v: Array.of(Array.of(-0.5, 0.5, 0.5), Array.of(0.5, 0.5, 0.5), Array.of(0.5, 0.5, -0.5), Array.of(-0.5, 0.5, -0.5)) },
@@ -1856,7 +1935,8 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     if (woolSlots.has(selectedSlot)) {
-      if (rmbHeld && document.pointerLockElement === gameCanvas) {
+            const isTouchDev = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      if (rmbHeld && (document.pointerLockElement === gameCanvas || isTouchDev)) {
         holdTimer += dt;
         if (holdTimer >= 0.20) { holdTimer %= 0.20; triggerSwing(); }
       }
@@ -2109,14 +2189,17 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
 <script>
 (() => {
   // Генерируем пиксельную изометрическую 3D-иконку блока шерсти 32x32 как в GUI 1.8.9
-  function createIsometricWoolIcon() {
+    function createIsometricWoolIcon(col) {
+    const rBase = col ? col.r : 36;
+    const gBase = col ? col.g : 52;
+    const bBase = col ? col.b : 198;
+
     const c = document.createElement('canvas');
     c.width = 32;
     c.height = 32;
     const ctx = c.getContext('2d');
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Генерируем базовую текстуру 16x16
     const tex = document.createElement('canvas');
     tex.width = 16;
     tex.height = 16;
@@ -2128,9 +2211,9 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
         const n = Math.abs((Math.sin(x * 127.1 + y * 311.7 + 224.1) * 43758.5453) % 1);
         const rNoise = (n - 0.5) * 22;
         const border = (x === 0 || x === 15 || y === 0 || y === 15) ? -14 : 0;
-        img.data[i]     = Math.max(0, Math.min(255, 36 + rNoise * 0.4 + border));
-        img.data[i + 1] = Math.max(0, Math.min(255, 52 + rNoise * 0.4 + border));
-        img.data[i + 2] = Math.max(0, Math.min(255, 198 + rNoise * 0.5 + border));
+        img.data[i]     = Math.max(0, Math.min(255, rBase + rNoise * 0.45 + border));
+        img.data[i + 1] = Math.max(0, Math.min(255, gBase + rNoise * 0.45 + border));
+        img.data[i + 2] = Math.max(0, Math.min(255, bBase + rNoise * 0.45 + border));
         img.data[i + 3] = 255;
       }
     }
@@ -2182,6 +2265,15 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
       slotEl.innerHTML = '';
     }
   });
+  window._updateHotbarWoolIcons = function(col) {
+    const newUrl = createIsometricWoolIcon(col);
+    slots.forEach((slotEl, idx) => {
+      if (activeSlots.has(idx)) {
+        const iconBox = slotEl.querySelector('.item-wool');
+        if (iconBox) iconBox.style.backgroundImage = `url("${newUrl}")`;
+      }
+    });
+  };
 })();
 </script>
 <script>
@@ -2629,6 +2721,39 @@ if (tx === islandBaseX && ty === 64 && (tz === 0 || tz === 1)) return false;
 
   const ROOM = 'mc189_bridge_arena_v26_ru';
   const myId = 'p_' + Math.random().toString(36).slice(2, 8);
+  const nickInp = document.getElementById('nick-input');
+    localStorage.removeItem('mc189_nick');
+  let myNick = 'Player #0';
+  if (nickInp) {
+    nickInp.value = myNick;
+    const stopProp = (e) => e.stopPropagation();
+    nickInp.addEventListener('click', stopProp);
+    nickInp.addEventListener('touchstart', stopProp);
+    nickInp.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') nickInp.blur();
+    });
+    nickInp.addEventListener('input', () => {
+      const clean = nickInp.value.replace(/[^a-zA-Z0-9_а-яА-ЯёЁ-]/g, '').slice(0, 16);
+      if (clean.length >= 2) {
+        myNick = `Player #${chosen}`;
+        localStorage.setItem('mc189_nick', myNick);
+        if (joined) publish('hello', { id: myId, slot: mySlot, nick: myNick });
+      }
+    });
+  }
+
+  function makeUniqueNick(desired) {
+    const taken = new Set();
+    for (const rp of mp.remotePlayers.values()) {
+      if (rp.nick) taken.add(rp.nick.toLowerCase());
+    }
+    if (!taken.has(desired.toLowerCase())) return desired;
+    let n = 2;
+    while (taken.has(`${desired}_${n}`.toLowerCase())) n++;
+    return `${desired}_${n}`.slice(0, 16);
+  }
+  mp.getMyNick = () => myNick;
   const SLOTS = Array.of(0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5);
 
   let client = null;
@@ -2662,13 +2787,12 @@ window._onArenaReset = () => {
   }
 
   // Строим или удаляем стартовый и финишный остров для слота (шаг 25 блоков по X)
-           function ensureIslandForSlot(slot, create = true) {
+             function ensureIslandForSlot(slot, create = true) {
+    if (slot === 0 || slot === mySlot) return;
     const bx = slot * 25;
 
     if (create) {
-      const balloonExists = mc.world.has(`${bx},72,3`);
-      if (balloonExists && builtIslands.has(slot)) return;
-
+      if (builtIslands.has(slot)) return;
       if (window._buildHypixelIsland) {
         window._buildHypixelIsland(setWorldBlk, bx, 0, 63, false);
         window._buildHypixelIsland(setWorldBlk, bx, -32, 63, true);
@@ -2711,10 +2835,19 @@ window._onArenaReset = () => {
         break;
       }
     }
-        mySlot = chosen;
+        myNick = `Player #${chosen}`;
+    if (nickInp) nickInp.value = myNick;
+    localStorage.setItem('mc189_nick', myNick);
+            mySlot = chosen;
     const baseX = mySlot * 25;
     mp.setBaseX(baseX);
-    ensureIslandForSlot(mySlot, true);
+    if (mySlot !== 0 && window._buildHypixelIsland) {
+      const myDist = parseInt(localStorage.getItem('mc189_track_dist') || '28', 10);
+      window._buildHypixelIsland(setWorldBlk, baseX, 0, 63, false);
+      window._buildHypixelIsland(setWorldBlk, baseX, -(4 + myDist), 63, true);
+      builtIslands.add(mySlot);
+      mc.markDirty();
+    }
     joined = true;
 
     // Переносим игрока на его выделенный остров
@@ -2741,7 +2874,8 @@ window._onArenaReset = () => {
     if (joined && syncRepeats > 0 && client && client.connected) {
       syncRepeats--;
       const keysArr = Array.from(mc.placedKeys);
-      client.publish(`${ROOM}/bridge`, JSON.stringify({ id: myId, slot: mySlot, keys: keysArr }), { qos: keysArr.length === 0 ? 1 : 0 });
+            const wCol = window._getMyWoolId ? window._getMyWoolId() : 3;
+      client.publish(`${ROOM}/bridge`, JSON.stringify({ id: myId, slot: mySlot, col: wCol, keys: keysArr }), { qos: keysArr.length === 0 ? 1 : 0 });
     }
   }, 150);
 
@@ -2771,24 +2905,30 @@ window._onArenaReset = () => {
 
         const sub = topic.slice(ROOM.length + 1);
         const now = performance.now();
-
         if (sub === 'pos') {
           if (data.cnt === 0) {
             const bx = data.slot * 25;
             for (const k of Array.from(mc.world.keys())) {
               const [px, py, pz] = k.split(',').map(Number);
-              const isBase = (Math.abs(px - bx) <= 5 && ((pz >= -2 && pz <= 7) || pz <= -29));
+              const remObj = Array.from(mp.remotePlayers.values()).find(p => p.slot === data.slot);
+const remFinCz = -(4 + (remObj && remObj.fDist ? remObj.fDist : 28));
+const isBase = (Math.abs(px - bx) <= 5 && ((pz >= -2 && pz <= 7) || (pz >= remFinCz - 8 && pz <= remFinCz + 2)));
               if (Math.abs(px - bx) <= 10 && !isBase) mc.world.delete(k);
             }
             mc.markDirty();
           }
 
-          const isNew = !mp.remotePlayers.has(data.id);
-                    const prev = mp.remotePlayers.get(data.id) || {};
+                    const isNew = !mp.remotePlayers.has(data.id);
+          const prev = mp.remotePlayers.get(data.id) || {};
+          const nextFDist = (typeof data.fDist === 'number') ? data.fDist : (prev.fDist || 28);
+          const nextFY = (typeof data.fY === 'number') ? data.fY : (prev.fY || 63);
+
           mp.remotePlayers.set(data.id, {
             ...prev,
             id: data.id,
             slot: data.slot,
+            fDist: nextFDist,
+            fY: nextFY,
             x: data.x,
             y: data.y,
             z: data.z,
@@ -2797,34 +2937,76 @@ window._onArenaReset = () => {
             snk: !!data.snk,
             swg: !!data.swg,
             lastSeen: now
-                    });
+          });
           ensureIslandForSlot(data.slot, true);
+
+          if ((prev.fDist !== undefined && prev.fDist !== nextFDist) || (prev.fY !== undefined && prev.fY !== nextFY)) {
+            const bx = data.slot * 25;
+            const oldCz = -(4 + (prev.fDist || 28));
+            const oldY = prev.fY || 63;
+            for (let x = bx - 6; x <= bx + 6; x++) {
+              for (let z = oldCz - 9; z <= oldCz + 3; z++) {
+                for (let y = oldY - 1; y <= oldY + 17; y++) {
+                  setWorldBlk(x, y, z, 0);
+                }
+              }
+            }
+            if (window._buildHypixelIsland) {
+              window._buildHypixelIsland(setWorldBlk, bx, -(4 + nextFDist), nextFY, true);
+              if (data.col) {
+                const woolIds = new Set(Array.of(3, 10, 11, 12, 13, 14));
+                for (const [k, id] of Array.from(mc.world.entries())) {
+                  if (woolIds.has(id) && Math.abs(parseInt(k.split(',')[0], 10) - bx) <= 10) mc.world.set(k, data.col);
+                }
+              }
+            }
+            mc.markDirty();
+          }
+          if (data.col) {
+            const bx = data.slot * 25;
+            const woolIds = new Set(Array.of(3, 10, 11, 12, 13, 14));
+            let colChanged = false;
+            for (const [k, id] of Array.from(mc.world.entries())) {
+              if (woolIds.has(id) && id !== data.col) {
+                const px = parseInt(k.split(',')[0], 10);
+                if (Math.abs(px - bx) <= 10) { mc.world.set(k, data.col); colChanged = true; }
+              }
+            }
+            if (colChanged) mc.markDirty();
+          }
           if (isNew) {
             updateOnlineCounter();
+            if (window._onNetChat) window._onNetChat('', `${data.nick || ('Player #' + data.slot)} присоединился к игре`, true);
           }
         } else if (sub === 'hello') {
           ensureIslandForSlot(data.slot, true);
-          // Отправляем новому игроку свой текущий мост, чтобы он сразу его увидел
           if (joined && mc.placedKeys.size > 0) {
-            publish('sync', { id: myId, slot: mySlot, keys: Array.from(mc.placedKeys) });
+            const wCol = window._getMyWoolId ? window._getMyWoolId() : 3;
+            publish('sync', { id: myId, slot: mySlot, col: wCol, keys: Array.from(mc.placedKeys) });
           }
         } else if (sub === 'sync') {
           ensureIslandForSlot(data.slot, true);
           if (Array.isArray(data.keys)) {
-            for (const k of data.keys) mc.world.set(k, 3);
+            for (const k of data.keys) mc.world.set(k, data.col || 3);
             mc.markDirty();
           }
-                        } else if (sub === 'bridge') {
+        } else if (sub === 'bridge') {
           const bx = data.slot * 25;
           for (const k of Array.from(mc.world.keys())) {
             const [px, py, pz] = k.split(',').map(Number);
-            const isBase = (Math.abs(px - bx) <= 5 && ((pz >= -2 && pz <= 7) || pz <= -29));
+            const remObj = Array.from(mp.remotePlayers.values()).find(p => p.slot === data.slot);
+const remFinCz = -(4 + (remObj && remObj.fDist ? remObj.fDist : 28));
+const isBase = (Math.abs(px - bx) <= 5 && ((pz >= -2 && pz <= 7) || (pz >= remFinCz - 8 && pz <= remFinCz + 2)));
             if (Math.abs(px - bx) <= 10 && !isBase) mc.world.delete(k);
           }
           if (Array.isArray(data.keys)) {
-            for (const k of data.keys) mc.world.set(k, 3);
+            for (const k of data.keys) mc.world.set(k, data.col || 3);
           }
           mc.markDirty();
+        } else if (sub === 'chat') {
+          if (window._onNetChat && data.text) {
+            window._onNetChat(data.nick || `Player #${data.slot}`, data.text, !!data.sys);
+          }
         } else if (sub === 'bye') {
           const left = mp.remotePlayers.get(data.id);
           if (left) {
@@ -2855,18 +3037,21 @@ window._onArenaReset = () => {
     if (e.button === 0 || e.button === 2) lastSwingTs = performance.now();
   });
 
-  // Отправка координат и анимаций 20 раз в секунду
+    // Отправка координат, анимаций и выбранного цвета шерсти 20 раз в секунду
   setInterval(() => {
     if (!joined || !client || !client.connected) return;
-    publish('pos', {
+        publish('pos', {
       id: myId,
       slot: mySlot,
+      col: window._getMyWoolId ? window._getMyWoolId() : 3,
+      fDist: parseInt(localStorage.getItem('mc189_track_dist') || '28', 10),
+      fY: window._getFinishY ? window._getFinishY() : 63,
       x: Number(mc.player.x.toFixed(3)),
       y: Number(mc.player.y.toFixed(3)),
       z: Number(mc.player.z.toFixed(3)),
       yaw: Number(mc.player.yaw.toFixed(3)),
       pitch: Number(mc.player.pitch.toFixed(3)),
-            snk: mc.player.sneaking ? 1 : 0,
+      snk: mc.player.sneaking ? 1 : 0,
       swg: (performance.now() - lastSwingTs < 220) ? 1 : 0,
       cnt: mc.placedKeys.size
     });
@@ -2885,6 +3070,11 @@ window._onArenaReset = () => {
     }
     if (changed) updateOnlineCounter();
   }, 1000);
+
+  mp.sendChat = (text, isSys = false) => {
+    if (!joined || !client || !client.connected) return;
+    publish('chat', { id: myId, slot: mySlot, nick: myNick, text: String(text).slice(0, 120), sys: isSys ? 1 : 0 });
+  };
 
   window.addEventListener('beforeunload', () => {
     if (joined) publish('bye', { id: myId });
@@ -3196,14 +3386,21 @@ window._onArenaReset = () => {
     sendKey('ControlLeft', sprintOn);
   }, { passive: false });
 
-  let sneakOn = false;
+    const setSneakHold = (down) => {
+    widgets.sneak.classList.toggle('active', down);
+    sendKey('KeyZ', down);
+  };
   widgets.sneak.addEventListener('touchstart', (e) => {
     if (editMode) return;
     e.preventDefault(); e.stopPropagation();
-    sneakOn = !sneakOn;
-    widgets.sneak.style.background = sneakOn ? 'rgba(85,255,85,0.45)' : 'rgba(32,36,44,0.58)';
-    sendKey('KeyZ', sneakOn);
+    setSneakHold(true);
   }, { passive: false });
+  widgets.sneak.addEventListener('touchend', (e) => {
+    if (editMode) return;
+    e.preventDefault(); e.stopPropagation();
+    setSneakHold(false);
+  }, { passive: false });
+  widgets.sneak.addEventListener('touchcancel', () => setSneakHold(false), { passive: false });
 
   widgets.place.addEventListener('touchstart', (e) => {
     if (editMode) return;
@@ -3318,5 +3515,610 @@ window._onArenaReset = () => {
   });
 })();
 </script>
+<script>
+(() => {
+  const mp = window._mp;
+  const mc = window._mc;
+  const viewport = document.getElementById('viewport');
+  if (!mp || !mc || !viewport) return;
+
+  const tagsLayer = document.createElement('div');
+  tagsLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:9;overflow:hidden;';
+  viewport.appendChild(tagsLayer);
+
+  const tagEls = new Map();
+
+  function renderNameTags() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const fov = (window._getFov ? window._getFov() : 100) * Math.PI / 180;
+    const aspect = window._getAspect ? window._getAspect(w, h) : (4 / 3);
+    const f = 1.0 / Math.tan(fov / 2);
+
+    const p = mc.player;
+    const camX = p.x;
+    const camY = p.y + p.eyeHeight;
+    const camZ = p.z;
+
+    const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw);
+    const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
+
+    const rx = cy, ry = 0, rz = -sy;
+    const ux = sy * sp, uy = cp, uz = cy * sp;
+    const fx = sy * cp, fy = -sp, fz = cy * cp;
+
+    const activeIds = new Set();
+
+    for (const [id, rp] of mp.remotePlayers.entries()) {
+      if (typeof rp.rx !== 'number') continue;
+      activeIds.add(id);
+
+      let el = tagEls.get(id);
+      if (!el) {
+        el = document.createElement('div');
+        el.style.cssText = 'position:absolute;padding:2px 6px;background:rgba(0,0,0,0.48);color:#fff;font-family:"Courier New",Courier,monospace;font-size:13px;font-weight:bold;text-shadow:1px 1px 0 #000;white-space:nowrap;transform:translate(-50%,-100%);border-radius:2px;';
+        tagsLayer.appendChild(el);
+        tagEls.set(id, el);
+      }
+
+      const label = rp.nick || `Player #${rp.slot}`;
+      if (el.textContent !== label) el.textContent = label;
+
+      const worldX = rp.rx;
+      const worldY = rp.ry + (rp.snk ? 1.98 : 2.12);
+      const worldZ = rp.rz;
+
+      const dx = worldX - camX;
+      const dy = worldY - camY;
+      const dz = worldZ - camZ;
+
+      const vx = rx * dx + ry * dy + rz * dz;
+      const vy = ux * dx + uy * dy + uz * dz;
+      const vz = fx * dx + fy * dy + fz * dz;
+
+      // В WebGL камера смотрит вдоль -Z, поэтому видимые объекты имеют vz < -0.1
+      if (vz >= -0.1) {
+        el.style.display = 'none';
+        continue;
+      }
+
+      const ndcX = (vx * (f / aspect)) / (-vz);
+      const ndcY = (vy * f) / (-vz);
+
+      if (ndcX < -1.2 || ndcX > 1.2 || ndcY < -1.2 || ndcY > 1.2) {
+        el.style.display = 'none';
+        continue;
+      }
+
+      const screenX = (ndcX * 0.5 + 0.5) * w;
+      const screenY = (-ndcY * 0.5 + 0.5) * h;
+
+      el.style.display = 'block';
+      el.style.left = `${screenX.toFixed(1)}px`;
+      el.style.top = `${screenY.toFixed(1)}px`;
+    }
+
+    for (const [id, el] of Array.from(tagEls.entries())) {
+      if (!activeIds.has(id)) {
+        el.remove();
+        tagEls.delete(id);
+      }
+    }
+
+    requestAnimationFrame(renderNameTags);
+  }
+
+  requestAnimationFrame(renderNameTags);
+})();
+</script>
+<script>
+(() => {
+  const viewport = document.getElementById('viewport');
+  const mp = window._mp;
+  const mc = window._mc;
+  if (!viewport || !mp || !mc) return;
+
+  // Берём первые 4 слота из списка островов (0, 1, -1, 2)
+  const SCOREBOARD_SLOTS = Array.of(
+    { slot: 0,  letter: 'B', color: '#5555FF', label: 'Island #0' },
+    { slot: 1,  letter: 'R', color: '#FF5555', label: 'Island #1' },
+    { slot: -1, letter: 'G', color: '#55FF55', label: 'Island #-1' },
+    { slot: 2,  letter: 'Y', color: '#FFFF55', label: 'Island #2' }
+  );
+
+  const nowDate = new Date();
+  const dd = String(nowDate.getDate()).padStart(2, '0');
+  const mm = String(nowDate.getMonth() + 1).padStart(2, '0');
+  const yy = String(nowDate.getFullYear()).slice(-2);
+  const dateStr = `${dd}/${mm}/${yy} <span style="color:#777;">m84CQ</span>`;
+
+  const sb = document.createElement('div');
+  sb.id = 'hypixel-scoreboard';
+  sb.style.cssText = `
+    position: absolute;
+    top: 52%;
+    right: 0;
+    transform: translateY(-50%);
+    min-width: 195px;
+    background: rgba(15, 15, 18, 0.56);
+    padding: 5px 8px 6px 8px;
+    color: #ffffff;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 12px;
+    line-height: 1.38;
+    text-shadow: 1px 1px 0 #000;
+    pointer-events: none;
+    z-index: 10;
+    user-select: none;
+  `;
+  viewport.appendChild(sb);
+
+  // Адаптивный масштаб на мобильных экранах, чтобы не перекрывать кнопки
+  if (('ontouchstart' in window) || (navigator.maxTouchPoints > 0)) {
+    sb.style.transform = 'translateY(-50%) scale(0.75)';
+    sb.style.transformOrigin = 'center right';
+  }
+
+  function updateScoreboard() {
+    // Собираем занятые слоты и определяем свой слот по координате базы
+    const mySlot = Math.round((mp.getBaseX ? mp.getBaseX() : 0) / 25);
+    const occupied = new Set(Array.of(mySlot));
+    for (const rp of mp.remotePlayers.values()) {
+      if (typeof rp.slot === 'number') occupied.add(rp.slot);
+    }
+
+    // Берём текущее время, рекорд и дистанцию трассы из HUD / localStorage
+    const timeEl = document.getElementById('stat-time');
+    const bestEl = document.getElementById('stat-best');
+    const curTime = timeEl ? timeEl.textContent.trim() : '0.000';
+    let bestTxt = '--';
+    if (bestEl && bestEl.textContent.includes(':')) {
+      const val = bestEl.textContent.split(':')[1].trim();
+      if (val && val !== '--') bestTxt = val + 's';
+    }
+    const dist = localStorage.getItem('mc189_track_dist') || '28';
+
+    let rowsHtml = '';
+    for (const item of SCOREBOARD_SLOTS) {
+      const isActive = occupied.has(item.slot);
+      const isMe = (item.slot === mySlot);
+      const statusIcon = isActive
+        ? '<span style="color:#55FF55;font-weight:bold;">✓</span>'
+        : '<span style="color:#FF5555;font-weight:bold;">✗</span>';
+      const youTag = isMe ? ' <span style="color:#888888;">YOU</span>' : '';
+
+      rowsHtml += `
+        <div>
+          <span style="color:${item.color};font-weight:bold;">${item.letter}</span>
+          <span>${item.label}:</span>
+          ${statusIcon}${youTag}
+        </div>
+      `;
+    }
+
+    sb.innerHTML = `
+      <div style="text-align:center;color:#FFFF55;font-weight:bold;letter-spacing:0.5px;">BRIDGING PRACTICE</div>
+      <div style="color:#AAAAAA;font-size:11px;margin-bottom:4px;">${dateStr}</div>
+      <div>Track: <span style="color:#55FF55;">${dist}m</span></div>
+      <div style="height:4px;"></div>
+      ${rowsHtml}
+      <div style="height:5px;"></div>
+      <div>Best Time: <span style="color:#55FF55;">${bestTxt}</span></div>
+      <div>Time: <span style="color:#55FF55;">${curTime}s</span></div>
+      <div style="height:5px;"></div>
+      <div style="color:#FFFF55;">MC 1.8.9 Bridging Practice</div>
+    `;
+  }
+
+  updateScoreboard();
+  setInterval(updateScoreboard, 150);
+})();
+</script>
+<script>
+(() => {
+  const perf = document.getElementById('perf');
+  const overlay = document.getElementById('overlay');
+  const gameCanvas = document.getElementById('game');
+  if (!perf || !overlay || !gameCanvas) return;
+
+  function cleanTopRightHud() {
+    Array.from(perf.children).forEach(el => {
+      const txt = el.textContent || '';
+      const isFps = el.id === 'fps-val' || txt.includes('FPS');
+      const isSpeed = el.id === 'stat-speed' || txt.includes('m/s');
+      const isOnline = txt.includes('Online');
+      el.style.display = (isFps || isSpeed || isOnline) ? 'block' : 'none';
+    });
+  }
+  cleanTopRightHud();
+  setInterval(cleanTopRightHud, 300);
+
+  overlay.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.72);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:28;font-family:"Courier New",Courier,monospace;padding:16px;user-select:none;';
+
+  const curSens = parseInt(localStorage.getItem('mc189_sens_pct') || '49', 10);
+  const curFov = window._getFov ? window._getFov() : 100;
+  const curAsp = localStorage.getItem('mc189_aspect') || '4:3';
+
+  overlay.innerHTML = `
+    <div id="esc-card" style="width:100%;max-width:440px;background:rgba(22,25,33,0.95);border:2px solid #555;box-shadow:0 12px 32px rgba(0,0,0,0.8);padding:18px;text-align:center;">
+      <div style="font-size:20px;font-weight:bold;color:#FFFF55;text-shadow:2px 2px 0 #000;margin-bottom:4px;">MC 1.8.9 — BRIDGING PRACTICE</div>
+      <div style="font-size:11px;color:#55FFFF;margin-bottom:14px;">Версия 2.8 • Hypixel Practice Edition</div>
+
+      <div id="esc-tab-main" style="display:flex;flex-direction:column;gap:8px;">
+        <button id="esc-resume" style="padding:10px;background:#4c994c;color:#fff;border:2px solid #264d26;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer;text-shadow:1px 1px 0 #000;">▶ Вернуться в игру</button>
+        <div style="display:flex;gap:8px;">
+          <button id="esc-open-settings" style="flex:1;padding:8px;background:#363d4d;color:#fff;border:1px solid #556;font-family:inherit;font-size:13px;cursor:pointer;">⚙ Настройки</button>
+          <button id="esc-open-controls" style="flex:1;padding:8px;background:#363d4d;color:#fff;border:1px solid #556;font-family:inherit;font-size:13px;cursor:pointer;">⌨ Управление</button>
+        </div>
+        <button id="esc-reset-run" style="padding:8px;background:#8c3b3b;color:#fff;border:1px solid #4d1f1f;font-family:inherit;font-size:13px;cursor:pointer;">↻ Сбросить забег [R]</button>
+
+        <div style="margin-top:6px;padding-top:8px;border-top:1px solid #333;font-size:11px;color:#aaa;">
+          Быстрые меню:
+          <div style="display:flex;gap:5px;margin-top:6px;">
+            <button data-hk="KeyH" class="esc-hk-btn" style="flex:1;padding:5px;background:#262b36;color:#55FFFF;border:1px solid #445;font-family:inherit;font-size:11px;cursor:pointer;">Рука [H]</button>
+            <button data-hk="KeyG" class="esc-hk-btn" style="flex:1;padding:5px;background:#262b36;color:#55FF55;border:1px solid #445;font-family:inherit;font-size:11px;cursor:pointer;">Прицел [G]</button>
+            <button data-hk="KeyM" class="esc-hk-btn" style="flex:1;padding:5px;background:#262b36;color:#FFFF55;border:1px solid #445;font-family:inherit;font-size:11px;cursor:pointer;">Трасса [M]</button>
+            <button data-hk="KeyK" class="esc-hk-btn" style="flex:1;padding:5px;background:#262b36;color:#FFAA00;border:1px solid #445;font-family:inherit;font-size:11px;cursor:pointer;">Кнопки [K]</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="esc-tab-settings" style="display:none;flex-direction:column;gap:10px;text-align:left;font-size:12px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+            <span>Чувствительность мыши:</span>
+            <b id="esc-sens-val" style="color:#FFFF55;">${curSens}%</b>
+          </div>
+          <input id="esc-sens-inp" type="range" min="10" max="200" step="1" value="${curSens}" style="width:100%;">
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+            <span>Поле зрения (FOV):</span>
+            <b id="esc-fov-val" style="color:#55FF55;">${curFov}</b>
+          </div>
+          <input id="esc-fov-inp" type="range" min="60" max="120" step="1" value="${curFov}" style="width:100%;">
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;border-top:1px solid #333;">
+          <span>Формат экрана:</span>
+          <button id="esc-asp-btn" style="padding:5px 12px;background:#2f3a4f;color:#55FFFF;border:1px solid #556;font-family:inherit;font-weight:bold;cursor:pointer;">${curAsp}</button>
+        </div>
+        <div style="padding-top:6px;border-top:1px solid #333;">
+          <div style="margin-bottom:6px;">Цвет шерсти:</div>
+          <div id="esc-wool-colors" style="display:flex;gap:6px;justify-content:space-between;">
+            <button data-wool="blue"   title="Синяя"      style="flex:1;height:24px;background:#2434c6;border:2px solid #fff;cursor:pointer;"></button>
+            <button data-wool="red"    title="Красная"    style="flex:1;height:24px;background:#c42c2c;border:2px solid #333;cursor:pointer;"></button>
+            <button data-wool="green"  title="Зелёная"    style="flex:1;height:24px;background:#38b038;border:2px solid #333;cursor:pointer;"></button>
+            <button data-wool="yellow" title="Жёлтая"     style="flex:1;height:24px;background:#ebcd2d;border:2px solid #333;cursor:pointer;"></button>
+            <button data-wool="white"  title="Белая"      style="flex:1;height:24px;background:#ebedf2;border:2px solid #333;cursor:pointer;"></button>
+            <button data-wool="purple" title="Фиолетовая" style="flex:1;height:24px;background:#9434c6;border:2px solid #333;cursor:pointer;"></button>
+          </div>
+        </div>
+
+        <button class="esc-back-btn" style="margin-top:6px;padding:8px;background:#444;color:#fff;border:1px solid #666;font-family:inherit;font-weight:bold;cursor:pointer;">← Назад в меню</button>
+      </div>
+
+      <div id="esc-tab-controls" style="display:none;flex-direction:column;gap:5px;text-align:left;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #2d323e;"><span>Движение / Прыжок</span><b style="color:#FFFF55;">WASD / Пробел</b></div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #2d323e;"><span>Присяд (Shift)</span><b style="color:#55FF55;">Z</b></div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #2d323e;"><span>Спринт</span><b style="color:#55FFFF;">Ctrl или 2x W</b></div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #2d323e;"><span>Поставить / Сломать блок</span><b style="color:#FFFF55;">ПКМ / ЛКМ</b></div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #2d323e;"><span>Сбросить забег</span><b style="color:#FF5555;">R</b></div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #2d323e;"><span>Настройка руки / Прицела</span><b style="color:#55FFFF;">H / G</b></div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #2d323e;"><span>Длина трассы / Keystrokes</span><b style="color:#55FFFF;">M / K</b></div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0;"><span>Формат 4:3 / FOV</span><b style="color:#AAAAAA;">V / ↑ ↓</b></div>
+        <button class="esc-back-btn" style="margin-top:8px;padding:8px;background:#444;color:#fff;border:1px solid #666;font-family:inherit;font-weight:bold;cursor:pointer;">← Назад в меню</button>
+      </div>
+    </div>
+  `;
+  const card = overlay.querySelector('#esc-card');
+  const tabMain = overlay.querySelector('#esc-tab-main');
+  const tabSettings = overlay.querySelector('#esc-tab-settings');
+  const tabControls = overlay.querySelector('#esc-tab-controls');
+
+  function showTab(tab) {
+    tabMain.style.display = (tab === 'main') ? 'flex' : 'none';
+    tabSettings.style.display = (tab === 'settings') ? 'flex' : 'none';
+    tabControls.style.display = (tab === 'controls') ? 'flex' : 'none';
+  }
+
+    card.addEventListener('click', (e) => {
+    e.stopPropagation();
+  });
+
+  overlay.querySelector('#esc-resume').addEventListener('click', () => {
+    const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (isTouch) overlay.style.display = 'none';
+    else gameCanvas.requestPointerLock();
+  });
+
+  overlay.querySelector('#esc-open-settings').addEventListener('click', () => showTab('settings'));
+  overlay.querySelector('#esc-open-controls').addEventListener('click', () => showTab('controls'));
+  overlay.querySelectorAll('.esc-back-btn').forEach(b => b.addEventListener('click', () => showTab('main')));
+
+  overlay.querySelector('#esc-reset-run').addEventListener('click', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyR', bubbles: true }));
+    const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (isTouch) overlay.style.display = 'none';
+    else gameCanvas.requestPointerLock();
+  });
+
+  overlay.querySelectorAll('.esc-hk-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const code = btn.dataset.hk;
+      window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
+    });
+  });
+
+  const sensInp = overlay.querySelector('#esc-sens-inp');
+  const sensVal = overlay.querySelector('#esc-sens-val');
+  sensInp.addEventListener('input', () => {
+    const val = parseInt(sensInp.value, 10);
+    sensVal.textContent = `${val}%`;
+    localStorage.setItem('mc189_sens_pct', String(val));
+  });
+
+  const fovInp = overlay.querySelector('#esc-fov-inp');
+  const fovVal = overlay.querySelector('#esc-fov-val');
+  fovInp.addEventListener('input', () => {
+    const val = parseInt(fovInp.value, 10);
+    if (window._setFov) window._setFov(val);
+    fovVal.textContent = val >= 110 ? `${val} (Quake Pro)` : String(val);
+  });
+
+    const aspBtn = overlay.querySelector('#esc-asp-btn');
+  aspBtn.addEventListener('click', () => {
+    if (window._toggleAspect) {
+      aspBtn.textContent = window._toggleAspect();
+    }
+  });
+
+  const woolBtns = overlay.querySelectorAll('#esc-wool-colors button');
+  function syncWoolBtns() {
+    const cur = localStorage.getItem('mc189_wool_color') || 'blue';
+    woolBtns.forEach(b => {
+      b.style.borderColor = (b.dataset.wool === cur) ? '#FFFF55' : '#333';
+    });
+  }
+  syncWoolBtns();
+  woolBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (window._setWoolColor) window._setWoolColor(btn.dataset.wool);
+      syncWoolBtns();
+    });
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement !== gameCanvas) {
+      showTab('main');
+      const s = parseInt(localStorage.getItem('mc189_sens_pct') || '49', 10);
+      sensInp.value = s; sensVal.textContent = `${s}%`;
+      if (window._getFov) { fovInp.value = window._getFov(); fovVal.textContent = String(window._getFov()); }
+      aspBtn.textContent = localStorage.getItem('mc189_aspect') || '4:3';
+    }
+  });
+})();
+</script>
+<script>
+(() => {
+  const viewport = document.getElementById('viewport');
+  const gameCanvas = document.getElementById('game');
+  const mp = window._mp;
+  if (!viewport || !gameCanvas || !mp) return;
+
+  const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  let chatOpen = false;
+  const sentHistory = Array.of();
+  let histIdx = -1;
+
+  // 1. Лог сообщений (в стиле Minecraft 1.8.9 в левом нижнем углу, на мобилке — сверху слева)
+  const chatLog = document.createElement('div');
+  chatLog.style.cssText = isTouch
+    ? 'position:absolute;top:44px;left:8px;width:min(340px,78vw);max-height:130px;display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none;z-index:21;font-family:"Courier New",Courier,monospace;font-size:12px;line-height:1.35;text-shadow:1px 1px 0 #000;overflow:hidden;'
+    : 'position:absolute;bottom:62px;left:10px;width:440px;max-height:210px;display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none;z-index:21;font-family:"Courier New",Courier,monospace;font-size:13px;line-height:1.35;text-shadow:1.5px 1.5px 0 #000;overflow:hidden;';
+  viewport.appendChild(chatLog);
+
+  // 2. Строка ввода (снизу на ПК как в Java 1.8.9, сверху на мобильном как в Bedrock)
+  const inputWrap = document.createElement('div');
+  inputWrap.style.cssText = isTouch
+    ? 'display:none;position:absolute;top:8px;left:8px;right:8px;height:36px;background:rgba(16,19,26,0.94);border:2px solid #55FFFF;border-radius:6px;z-index:40;align-items:center;padding:0 6px;gap:6px;'
+    : 'display:none;position:absolute;bottom:6px;left:10px;right:10px;height:28px;background:rgba(0,0,0,0.72);border:1px solid rgba(255,255,255,0.25);z-index:40;align-items:center;padding:0 6px;';
+
+  const chatInput = document.createElement('input');
+  chatInput.type = 'text';
+  chatInput.maxLength = 120;
+  chatInput.placeholder = isTouch ? 'Введите сообщение...' : '';
+  chatInput.style.cssText = 'flex:1;background:transparent;border:none;color:#ffffff;font-family:"Courier New",Courier,monospace;font-size:13px;outline:none;user-select:text !important;-webkit-user-select:text !important;';
+  inputWrap.appendChild(chatInput);
+
+  if (isTouch) {
+    const sendBtn = document.createElement('button');
+    sendBtn.textContent = '➤';
+    sendBtn.style.cssText = 'padding:4px 12px;background:#55aa55;color:#fff;border:1px solid #242;border-radius:4px;font-weight:bold;font-size:14px;';
+    sendBtn.addEventListener('click', (e) => { e.stopPropagation(); submitChat(); });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = '✕';
+    closeBtn.style.cssText = 'padding:4px 10px;background:#8c3b3b;color:#fff;border:1px solid #411;border-radius:4px;font-weight:bold;font-size:13px;';
+    closeBtn.addEventListener('click', (e) => { e.stopPropagation(); setChatOpen(false); });
+
+    inputWrap.appendChild(sendBtn);
+    inputWrap.appendChild(closeBtn);
+  }
+  viewport.appendChild(inputWrap);
+
+  // Кнопка чата в стиле Bedrock на мобильных устройствах
+  let mobChatBtn = null;
+  if (isTouch) {
+    const topLeftBar = document.getElementById('mob-fs-btn')?.parentElement;
+    if (topLeftBar) {
+      mobChatBtn = document.createElement('button');
+      mobChatBtn.style.cssText = 'padding:6px 10px;background:rgba(20,24,32,0.78);color:#fff;border:1px solid #aaa;border-radius:6px;font-family:inherit;font-size:11px;font-weight:bold;';
+      mobChatBtn.textContent = '💬 Чат';
+      mobChatBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setChatOpen(!chatOpen);
+      });
+      topLeftBar.appendChild(mobChatBtn);
+    }
+  }
+  function appendChatLine(nick, text, isSys = false) {
+    const line = document.createElement('div');
+    line.style.cssText = 'background:rgba(0,0,0,0.48);padding:2px 6px;color:#fff;word-break:break-word;transition:opacity 0.5s;';
+    if (isSys) {
+      line.style.color = '#FFFF55';
+      line.textContent = text;
+    } else {
+      const nameSpan = document.createElement('span');
+      nameSpan.style.color = '#AAAAAA';
+      nameSpan.textContent = `<${nick}> `;
+      const msgSpan = document.createElement('span');
+      msgSpan.textContent = text;
+      line.appendChild(nameSpan);
+      line.appendChild(msgSpan);
+    }
+
+    chatLog.appendChild(line);
+    while (chatLog.children.length > 12) chatLog.firstChild.remove();
+
+    line.dataset.ts = String(performance.now());
+    if (mobChatBtn && !chatOpen) {
+      mobChatBtn.style.borderColor = '#55FF55';
+      mobChatBtn.style.color = '#55FF55';
+    }
+  }
+
+  window._onNetChat = appendChatLine;
+
+  function setChatOpen(open, initialPrefix = '') {
+    chatOpen = open;
+    window._isChatOpen = open;
+    inputWrap.style.display = open ? 'flex' : 'none';
+    chatLog.style.maxHeight = open ? (isTouch ? '180px' : '260px') : (isTouch ? '130px' : '210px');
+
+    if (open) {
+      if (mobChatBtn) { mobChatBtn.style.borderColor = '#aaa'; mobChatBtn.style.color = '#fff'; }
+      Array.from(chatLog.children).forEach(el => { el.style.opacity = '1'; });
+      if (!isTouch && document.pointerLockElement === gameCanvas) document.exitPointerLock();
+      const overlay = document.getElementById('overlay');
+      if (overlay) overlay.style.display = 'none';
+      chatInput.value = initialPrefix;
+      setTimeout(() => chatInput.focus(), 10);
+      histIdx = sentHistory.length;
+    } else {
+      chatInput.blur();
+      if (!isTouch) gameCanvas.requestPointerLock();
+    }
+  }
+
+  function submitChat() {
+    const raw = chatInput.value.trim();
+    if (raw) {
+      sentHistory.push(raw);
+      if (sentHistory.length > 20) sentHistory.shift();
+      const myNick = mp.getMyNick ? mp.getMyNick() : `Player #${Math.round((mp.getBaseX ? mp.getBaseX() : 0) / 25)}`;
+      if (raw === '/help') {
+        appendChatLine('', 'Доступные команды: /help, /clear (скоро: /duel Ник)', true);
+      } else if (raw === '/clear') {
+        chatLog.innerHTML = '';
+      } else {
+        appendChatLine(myNick, raw, false);
+        if (mp.sendChat) mp.sendChat(raw, false);
+      }
+    }
+    setChatOpen(false);
+  }
+
+  // Блокируем игровые клавиши во время набора текста, обрабатываем Enter / Esc / стрелки
+  window.addEventListener('keydown', (e) => {
+    if (chatOpen) {
+      e.stopImmediatePropagation();
+      if (e.code === 'Enter') {
+        e.preventDefault();
+        submitChat();
+      } else if (e.code === 'Escape') {
+        e.preventDefault();
+        setChatOpen(false);
+      } else if (e.code === 'ArrowUp' && sentHistory.length > 0) {
+        e.preventDefault();
+        histIdx = Math.max(0, histIdx - 1);
+        chatInput.value = sentHistory[histIdx] || '';
+      } else if (e.code === 'ArrowDown') {
+        e.preventDefault();
+        histIdx = Math.min(sentHistory.length, histIdx + 1);
+        chatInput.value = sentHistory[histIdx] || '';
+      }
+      return;
+    }
+
+    // Открытие чата в игре по T или / (на ПК)
+    if (!isTouch && document.pointerLockElement === gameCanvas) {
+      if (e.code === 'KeyT' && !e.repeat) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setChatOpen(true, '');
+      } else if (e.code === 'Slash' && !e.repeat) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setChatOpen(true, '/');
+      }
+    }
+  }, true);
+
+  // Плавное затухание старых сообщений через 8 секунд, когда чат закрыт (как в 1.8.9)
+  setInterval(() => {
+    if (chatOpen) return;
+    const now = performance.now();
+    Array.from(chatLog.children).forEach(el => {
+      const age = now - parseFloat(el.dataset.ts || '0');
+      el.style.opacity = age > 8000 ? '0' : '1';
+    });
+  }, 500);
+})();
+</script>
+<script>
+(() => {
+  const escCard = document.getElementById('esc-card');
+  const tabMain = document.getElementById('esc-tab-main');
+  if (!escCard || !tabMain) return;
+
+  const changelogBtn = document.createElement('button');
+  changelogBtn.textContent = '📋 Что нового (v2.8)';
+  changelogBtn.style.cssText = 'padding:7px;background:#2a3447;color:#55FFFF;border:1px solid #445577;font-family:inherit;font-size:12px;font-weight:bold;cursor:pointer;';
+  tabMain.appendChild(changelogBtn);
+
+  const tabLog = document.createElement('div');
+  tabLog.style.cssText = 'display:none;flex-direction:column;gap:6px;text-align:left;font-size:11px;line-height:1.35;max-height:260px;overflow-y:auto;';
+  tabLog.innerHTML = `
+    <div style="color:#FFFF55;font-weight:bold;font-size:13px;margin-bottom:2px;">Обновление v2.8:</div>
+    <div>• <b style="color:#55FF55;">Игровой чат [T / /]:</b> чат на ПК и на телефонах.</div>
+    <div>• <b style="color:#55FFFF;">Никнеймы:</b> имена игроков над головами в реальном времени.</div>
+    <div>• <b style="color:#FFFF55;">Скорборд:</b> информация.</div>
+    <div>• <b style="color:#55FF55;">Меню паузы [Esc]:</b> сенса, FOV, разрешение и управление в одном окне.</div>
+    <div>• <b style="color:#FF55FF;">6 цветов шерсти:</b> выбор на свой вкус.</div>
+    <div>• <b style="color:#FFAA00;">Фиксы:</b> исправлены баги.</div>
+    <button id="esc-log-back" style="margin-top:8px;padding:8px;background:#444;color:#fff;border:1px solid #666;font-family:inherit;font-weight:bold;cursor:pointer;">← Назад в меню</button>
+  `;
+  escCard.appendChild(tabLog);
+
+  changelogBtn.addEventListener('click', () => {
+    tabMain.style.display = 'none';
+    tabLog.style.display = 'flex';
+  });
+
+  tabLog.querySelector('#esc-log-back').addEventListener('click', () => {
+    tabLog.style.display = 'none';
+    tabMain.style.display = 'flex';
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    tabLog.style.display = 'none';
+  });
+})();
+</script>
+
 </body>
 </html>
